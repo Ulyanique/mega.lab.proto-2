@@ -7,7 +7,7 @@ import { groupIdFromNodeType, groupNodeType, resolveNodeDefinition } from "@/ker
 import { evaluate, scheduleEvaluate } from "@/kernel/runtime";
 import { starterGraph } from "@/kernel/defaultGraph";
 import { createProject, entryGraph, migrateProject, type GroupDefinition, type ProjectDocument } from "@/kernel/project";
-import { PANELS, builtinWorkspaces, emptyDock, findLeaf, leaves, migrateDefaultWorldDock, normalizeWorkspaceLayout, insertLeafAtEdge, removeLeaf, setActiveTab, setPanel, tabLeafIntoTarget, setRatio, splitLeaf, swapPanels, uid, workspaceDocument, type Dock, type DockEdge, type FloatingWindow, type PanelId, type TaskbarSide, type Workspace, type WorkspaceLayout } from "./dock";
+import { PANELS, builtinWorkspaces, emptyDock, findLeaf, leaves, migrateDefaultWorldDock, normalizeWorkspaceLayout, normalizeWorkspaceGraphFocus, insertLeafAtEdge, removeLeaf, setActiveTab, setPanel, tabLeafIntoTarget, setRatio, splitLeaf, swapPanels, uid, workspaceDocument, type Dock, type DockEdge, type FloatingWindow, type PanelId, type TaskbarSide, type Workspace, type WorkspaceLayout } from "./dock";
 
 const VIEWABLE: PortType[] = ["tex", "material", "mesh", "object", "fx", "terrain", "world", "scene"];
 const IMAGE: PortType[] = ["tex", "material"];
@@ -162,17 +162,32 @@ export const useLab = create<LabState>((set, get) => {
     }
   };
 
+  const saveWorkspaceRecord = (workspace: Workspace) => {
+    const data = workspaceDocument({ dock: workspace.dock, floating: workspace.floating, taskbarSide: workspace.taskbarSide }, workspace.graphFocus);
+    LS.set(`lab.ws.${workspace.id}`, data);
+    if (!workspace.builtin) {
+      if (wsTimer) clearTimeout(wsTimer);
+      wsTimer = setTimeout(() => void putDoc("workspace", workspace.id, workspace.name, data), 1000);
+    }
+  };
+
+  const touchWorkspaceGraphFocus = (projectId: string, graphId: string) => {
+    const s = get();
+    const current = s.workspaces.find((workspace) => workspace.id === s.workspaceId);
+    if (!current || current.graphFocus?.[projectId] === graphId) return;
+    const updated = { ...current, graphFocus: { ...current.graphFocus, [projectId]: graphId } };
+    const workspaces = s.workspaces.map((workspace) => workspace.id === current.id ? updated : workspace);
+    set({ workspaces });
+    saveWorkspaceRecord(updated);
+  };
+
   const touchLayout = (patch: Partial<WorkspaceLayout>) => {
     const s = get();
     const layout: WorkspaceLayout = { dock: s.dock, floating: s.floating, taskbarSide: s.taskbarSide, ...patch };
     const workspaces = s.workspaces.map((workspace) => workspace.id === s.workspaceId ? { ...workspace, ...layout } : workspace);
     set({ ...layout, workspaces });
-    LS.set(`lab.ws.${s.workspaceId}`, workspaceDocument(layout));
     const current = workspaces.find((workspace) => workspace.id === s.workspaceId);
-    if (current && !current.builtin) {
-      if (wsTimer) clearTimeout(wsTimer);
-      wsTimer = setTimeout(() => void putDoc("workspace", current.id, current.name, workspaceDocument(layout)), 1000);
-    }
+    if (current) saveWorkspaceRecord(current);
   };
   const touchDock = (dock: Dock) => touchLayout({ dock });
 
@@ -214,7 +229,7 @@ export const useLab = create<LabState>((set, get) => {
         const saved = LS.get<unknown>(`lab.ws.${workspace.id}`, null);
         const layout = normalizeWorkspaceLayout(saved, workspace.dock);
         if (workspace.id === "world" && saved && layoutVersion < 2) layout.dock = migrateDefaultWorldDock(layout.dock, workspace.dock);
-        return { ...workspace, ...layout };
+        return { ...workspace, ...layout, graphFocus: normalizeWorkspaceGraphFocus(saved) };
       });
       LS.set("lab.ws.layoutVersion", 3);
       let custom: Workspace[] = [];
@@ -223,7 +238,7 @@ export const useLab = create<LabState>((set, get) => {
       const projectId = LS.get<string>("lab.project", "default");
       try {
         const [w, p] = await Promise.all([fetch("/api/store/workspace").then((r) => r.json()), fetch("/api/store/project").then((r) => r.json())]);
-        custom = ((w.items ?? []) as { id: string; name: string; data: unknown }[]).map((item) => ({ id: item.id, name: item.name, ...normalizeWorkspaceLayout(item.data, builtins[0].dock) }));
+        custom = ((w.items ?? []) as { id: string; name: string; data: unknown }[]).map((item) => ({ id: item.id, name: item.name, ...normalizeWorkspaceLayout(item.data, builtins[0].dock), graphFocus: normalizeWorkspaceGraphFocus(item.data) }));
         const items = (p.items ?? []) as { id: string; name: string; data: unknown }[];
         projects = items.map((x) => ({ id: x.id, name: x.name }));
         const saved = items.find((x) => x.id === projectId);
@@ -245,16 +260,21 @@ export const useLab = create<LabState>((set, get) => {
         const legacyGraph = LS.get<Graph | null>("lab.graph", null);
         projectDocument = migrateProject(legacyGraph ?? starterGraph(), { id: projectId });
       }
-      const rememberedGraphId = LS.get<string>(`lab.graph.${projectId}`, projectDocument.application.entryGraphId);
+      const wsId = LS.get<string>("lab.ws", "lab");
+      let workspaces = [...builtins, ...custom];
+      let cur = workspaces.find((workspace) => workspace.id === wsId) ?? workspaces[0];
+      const rememberedGraphId = cur.graphFocus?.[projectId] ?? LS.get<string>(`lab.graph.${projectId}`, projectDocument.application.entryGraphId);
       const activeGraph = projectDocument.graphs.find((item) => item.id === rememberedGraphId);
       const graphId = activeGraph?.id ?? projectDocument.application.entryGraphId;
       const graph = activeGraph?.graph ?? entryGraph(projectDocument);
+      if (cur.graphFocus?.[projectId] !== graphId) {
+        cur = { ...cur, graphFocus: { ...cur.graphFocus, [projectId]: graphId } };
+        workspaces = workspaces.map((workspace) => workspace.id === cur.id ? cur : workspace);
+      }
       if (!projects.some((p) => p.id === projectId)) projects = [...projects, { id: projectId, name: projectDocument.name }];
       LS.set("lab.projectDocument", projectDocument);
       LS.set(`lab.graph.${projectId}`, graphId);
-      const wsId = LS.get<string>("lab.ws", "lab");
-      const workspaces = [...builtins, ...custom];
-      const cur = workspaces.find((x) => x.id === wsId) ?? workspaces[0];
+      saveWorkspaceRecord(cur);
       const initialSelection = graph.nodes.find((n) => n.type === "out.scene")?.id ?? graph.nodes[0]?.id ?? null;
       const focusedTargets = initialSelection
         ? targetsFor(graph, initialSelection, { v: get().viewTarget, i: get().imageTarget }, projectDocument.groups)
@@ -458,6 +478,7 @@ export const useLab = create<LabState>((set, get) => {
       set({ projectId: id, graphId: "main", groupPath: [], projectDocument, selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
       LS.set("lab.project", id);
       LS.set(`lab.graph.${id}`, "main");
+      touchWorkspaceGraphFocus(id, "main");
       commit(g);
       const first = g.nodes.find((n) => n.type === "out.scene") ?? g.nodes[0];
       if (first) get().select(first.id);
@@ -468,13 +489,15 @@ export const useLab = create<LabState>((set, get) => {
         const projectDocument = migrateProject(raw, projectId ? { id: projectId } : {});
         const id = projectId ?? projectDocument.id;
         const normalized = { ...projectDocument, id };
-        const rememberedId = LS.get<string>(`lab.graph.${id}`, normalized.application.entryGraphId);
+        const workspaceGraphId = get().workspaces.find((workspace) => workspace.id === get().workspaceId)?.graphFocus?.[id];
+        const rememberedId = workspaceGraphId ?? LS.get<string>(`lab.graph.${id}`, normalized.application.entryGraphId);
         const active = normalized.graphs.find((item) => item.id === rememberedId);
         const graphId = active?.id ?? normalized.application.entryGraphId;
         const graph = active?.graph ?? entryGraph(normalized);
         set({ projectId: id, graphId, groupPath: [], projectDocument: normalized, selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
         LS.set("lab.project", id);
         LS.set(`lab.graph.${id}`, graphId);
+        touchWorkspaceGraphFocus(id, graphId);
         commit(graph);
         set((state) => ({ projects: state.projects.some((p) => p.id === id) ? state.projects.map((p) => p.id === id ? { ...p, name: normalized.name } : p) : [...state.projects, { id, name: normalized.name }] }));
         const first = graph.nodes.find((n) => n.type === "out.scene") ?? graph.nodes[0];
@@ -489,6 +512,7 @@ export const useLab = create<LabState>((set, get) => {
       if (!item || graphId === get().graphId) return;
       set({ graphId, graph: item.graph, groupPath: [], selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
       LS.set(`lab.graph.${get().projectId}`, graphId);
+      touchWorkspaceGraphFocus(get().projectId, graphId);
       LS.set("lab.graph", item.graph);
       evaluate(item.graph, get().projectDocument.groups);
       const first = item.graph.nodes.find((node) => node.type === "out.scene") ?? item.graph.nodes[0];
@@ -504,6 +528,7 @@ export const useLab = create<LabState>((set, get) => {
       const projectDocument = { ...s.projectDocument, graphs: [...s.projectDocument.graphs, { id, graph }] };
       set({ graphId: id, graph, groupPath: [], projectDocument, selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
       LS.set(`lab.graph.${s.projectId}`, id);
+      touchWorkspaceGraphFocus(s.projectId, id);
       LS.set("lab.projectDocument", projectDocument);
       LS.set("lab.graph", graph);
       scheduleProjectSave();
@@ -536,6 +561,7 @@ export const useLab = create<LabState>((set, get) => {
       set({ projectDocument, ...(switching ? { graphId: fallback.id, graph: fallback.graph, groupPath: [], selected: null, selectedNodes: [], viewTarget: null, imageTarget: null } : {}) });
       if (switching) {
         LS.set(`lab.graph.${s.projectId}`, fallback.id);
+        touchWorkspaceGraphFocus(s.projectId, fallback.id);
         LS.set("lab.graph", fallback.graph);
         evaluate(fallback.graph, projectDocument.groups);
         const first = fallback.graph.nodes.find((node) => node.type === "out.scene") ?? fallback.graph.nodes[0];
@@ -585,19 +611,47 @@ export const useLab = create<LabState>((set, get) => {
     },
 
     setWorkspace: (id) => {
-      const w = get().workspaces.find((x) => x.id === id);
-      if (!w) return;
+      const s = get();
+      const target = s.workspaces.find((workspace) => workspace.id === id);
+      if (!target) return;
+      let workspaces = s.workspaces.map((workspace) => workspace.id === s.workspaceId
+        ? { ...workspace, graphFocus: { ...workspace.graphFocus, [s.projectId]: s.graphId } }
+        : workspace);
+      let next = workspaces.find((workspace) => workspace.id === id)!;
+      let graphId = next.graphFocus?.[s.projectId];
+      if (!graphId || !s.projectDocument.graphs.some((item) => item.id === graphId)) graphId = s.graphId;
+      next = { ...next, graphFocus: { ...next.graphFocus, [s.projectId]: graphId } };
+      workspaces = workspaces.map((workspace) => workspace.id === id ? next : workspace);
+      workspaces.filter((workspace) => workspace.id === id || workspace.id === s.workspaceId).forEach(saveWorkspaceRecord);
+      const activeGraph = s.projectDocument.graphs.find((item) => item.id === graphId);
+      const graph = activeGraph?.graph ?? s.graph;
       LS.set("lab.ws", id);
-      set({ workspaceId: id, dock: w.dock, floating: w.floating, taskbarSide: w.taskbarSide, maxLeaf: null });
+      LS.set(`lab.graph.${s.projectId}`, graphId);
+      set({
+        workspaceId: id,
+        dock: next.dock,
+        floating: next.floating,
+        taskbarSide: next.taskbarSide,
+        maxLeaf: null,
+        workspaces,
+        ...(graphId !== s.graphId ? { graphId, graph, groupPath: [], selected: null, selectedNodes: [], viewTarget: null, imageTarget: null } : {}),
+      });
+      if (graphId !== s.graphId) {
+        LS.set("lab.graph", graph);
+        evaluate(graph, s.projectDocument.groups);
+        const first = graph.nodes.find((node) => node.type === "out.scene") ?? graph.nodes[0];
+        if (first) get().select(first.id);
+      }
     },
 
     saveWorkspaceAs: async (name) => {
       const s = get();
       const id = `w-${uid()}`;
-      const w: Workspace = { id, name, dock: s.dock, floating: s.floating, taskbarSide: s.taskbarSide };
+      const graphFocus = { ...(s.workspaces.find((workspace) => workspace.id === s.workspaceId)?.graphFocus ?? {}), [s.projectId]: s.graphId };
+      const w: Workspace = { id, name, dock: s.dock, floating: s.floating, taskbarSide: s.taskbarSide, graphFocus };
       set({ workspaces: [...s.workspaces, w], workspaceId: id });
       LS.set("lab.ws", id);
-      await putDoc("workspace", id, name, workspaceDocument({ dock: w.dock, floating: w.floating, taskbarSide: w.taskbarSide }));
+      await putDoc("workspace", id, name, workspaceDocument({ dock: w.dock, floating: w.floating, taskbarSide: w.taskbarSide }, graphFocus));
       get().say(`workspace “${name}” saved`);
     },
 
@@ -610,7 +664,9 @@ export const useLab = create<LabState>((set, get) => {
       } catch {
         /* ignore */
       }
-      set({ dock: b.dock, floating: b.floating, taskbarSide: b.taskbarSide, workspaces: s.workspaces.map((w) => (w.id === b.id ? b : w)), maxLeaf: null });
+      const reset = { ...b, graphFocus: s.workspaces.find((workspace) => workspace.id === b.id)?.graphFocus };
+      set({ dock: reset.dock, floating: reset.floating, taskbarSide: reset.taskbarSide, workspaces: s.workspaces.map((workspace) => workspace.id === b.id ? reset : workspace), maxLeaf: null });
+      saveWorkspaceRecord(reset);
     },
 
     deleteWorkspace: async (id) => {

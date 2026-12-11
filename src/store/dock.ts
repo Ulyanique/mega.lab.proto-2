@@ -39,6 +39,7 @@ export interface Workspace extends WorkspaceLayout {
   id: string;
   name: string;
   builtin?: boolean;
+  graphFocus?: Record<string, string>;
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 8);
@@ -192,8 +193,15 @@ export function normalizeWorkspaceLayout(raw: unknown, fallbackDock: Dock): Work
   return { dock: data.dock, floating, taskbarSide: SIDES.includes(data.taskbarSide as TaskbarSide) ? data.taskbarSide! : "bottom" };
 }
 
-export function workspaceDocument(layout: WorkspaceLayout) {
-  return { format: "lab.workspace" as const, version: 1 as const, ...layout };
+export function normalizeWorkspaceGraphFocus(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const focus = (raw as { graphFocus?: unknown }).graphFocus;
+  if (!focus || typeof focus !== "object" || Array.isArray(focus)) return {};
+  return Object.fromEntries(Object.entries(focus).filter(([projectId, graphId]) => projectId.length > 0 && typeof graphId === "string" && graphId.length > 0));
+}
+
+export function workspaceDocument(layout: WorkspaceLayout, graphFocus: Record<string, string> = {}) {
+  return { format: "lab.workspace" as const, version: 1 as const, ...layout, graphFocus };
 }
 
 /** Upgrade only the untouched v1 World layout; preserve user-arranged docks. */

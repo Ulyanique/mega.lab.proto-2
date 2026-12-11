@@ -29,6 +29,21 @@ test("projects can create, switch, designate, and delete graphs independently", 
   assert.equal(useLab.getState().graphId, mainId);
 });
 
+test("workspaces remember the active graph independently within a project", () => {
+  const projectId = useLab.getState().projectId;
+  const originalGraphId = useLab.getState().graphId;
+  useLab.getState().setWorkspace("world");
+  useLab.getState().createGraph("World workspace graph");
+  const worldGraphId = useLab.getState().graphId;
+  assert.notEqual(worldGraphId, originalGraphId);
+
+  useLab.getState().setWorkspace("lab");
+  assert.equal(useLab.getState().graphId, originalGraphId);
+  useLab.getState().setWorkspace("world");
+  assert.equal(useLab.getState().graphId, worldGraphId);
+  assert.equal(useLab.getState().workspaces.find((workspace) => workspace.id === "world")?.graphFocus?.[projectId], worldGraphId);
+});
+
 test("selected nodes become reusable group nodes with working input and output contracts", () => {
   const graph: Graph = {
     name: "Group authoring",

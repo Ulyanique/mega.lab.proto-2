@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { builtinWorkspaces, insertLeafAtEdge, leaf, migrateDefaultWorldDock, normalizeWorkspaceLayout, removeLeaf, setActiveTab, split, splitLeaf, tabLeafIntoTarget, workspaceDocument } from "./dock";
+import { builtinWorkspaces, insertLeafAtEdge, leaf, migrateDefaultWorldDock, normalizeWorkspaceLayout, normalizeWorkspaceGraphFocus, removeLeaf, setActiveTab, split, splitLeaf, tabLeafIntoTarget, workspaceDocument } from "./dock";
 
 test("default World workspace migration opens more room for graph and inspector", () => {
   const saved = split("h", 0.62, leaf("game"), split("v", 0.6, leaf("nodes"), leaf("inspector")));
@@ -44,8 +44,9 @@ test("workspace layout reads legacy docks and validates persisted floating windo
     dock,
     taskbarSide: "left",
     floating: [{ id: "win-1", panel: "game", x: 20, y: 30, width: 500, height: 300, z: 3, minimized: true, maximized: false }],
-  });
+  }, { "project-1": "graph-2" });
   const restored = normalizeWorkspaceLayout(saved, leaf("image"));
+  assert.deepEqual(normalizeWorkspaceGraphFocus(saved), { "project-1": "graph-2" });
   assert.equal(restored.taskbarSide, "left");
   assert.equal(restored.floating.length, 1);
   assert.equal(restored.floating[0].minimized, true);
