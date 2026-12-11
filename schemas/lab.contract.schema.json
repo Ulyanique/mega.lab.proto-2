@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://labs.hub/schemas/lab.contract/1.json",
+  "title": "labs.hub repository discovery contract",
+  "description": "Declares capabilities and contract compatibility for discovery; it does not authorize code execution.",
+  "type": "object",
+  "required": ["schema", "id", "provides"],
+  "properties": {
+    "schema": { "const": "lab.contract/1" },
+    "id": { "$ref": "#/$defs/id" },
+    "provides": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/provision" }
+    },
+    "consumes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/requirement" }
+    },
+    "embed": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "bridge": { "$ref": "#/$defs/contract" }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "capability": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9._-]*$"
+    },
+    "contract": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9._-]*/[1-9][0-9]*$"
+    },
+    "entry": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/-]+$"
+    },
+    "provision": {
+      "type": "object",
+      "required": ["capability", "contract"],
+      "properties": {
+        "capability": { "$ref": "#/$defs/capability" },
+        "contract": { "$ref": "#/$defs/contract" },
+        "entry": { "$ref": "#/$defs/entry" }
+      },
+      "additionalProperties": false
+    },
+    "requirement": {
+      "type": "object",
+      "required": ["capability", "contract"],
+      "properties": {
+        "capability": { "$ref": "#/$defs/capability" },
+        "contract": { "$ref": "#/$defs/contract" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

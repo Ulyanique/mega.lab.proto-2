@@ -20,6 +20,7 @@ Set `DATABASE_URL` to a PostgreSQL connection string to enable live repository s
 ```bash
 npm run lint
 npm run typecheck
+npm run contracts:check
 npm test
 npm run build
 npm run dev                      # start the app before visual smoke tests

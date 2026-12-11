@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyze, parseContract, scoreSource } from "./classify";
+import { analyze, scoreSource } from "./classify";
+import { parseContractManifest } from "./contractManifest";
 
 test("analysis identifies a procedural material repository and its stack", () => {
   const result = analyze({
@@ -17,9 +18,9 @@ test("analysis identifies a procedural material repository and its stack", () =>
 });
 
 test("contract parsing filters incomplete providers and distinguishes declared manifests", () => {
-  assert.deepEqual(parseContract(null), { status: "none", manifest: null });
+  assert.deepEqual(parseContractManifest(null), { status: "none", manifest: null, errors: [] });
 
-  const parsed = parseContract({
+  const parsed = parseContractManifest({
     schema: "lab.contract/1",
     id: "parts.lab",
     provides: [
@@ -28,9 +29,37 @@ test("contract parsing filters incomplete providers and distinguishes declared m
       null,
     ],
   });
-  assert.equal(parsed.status, "declared");
+  assert.equal(parsed.status, "partial");
   assert.equal(parsed.manifest?.provides.length, 1);
   assert.equal(parsed.manifest?.provides[0].capability, "part.iso");
+  assert.ok(parsed.errors.length > 0);
+
+  const valid = parseContractManifest({
+    schema: "lab.contract/1",
+    id: "parts.lab",
+    provides: [{ capability: "part.iso", contract: "mesh/1", entry: "src/catalog.ts" }],
+    consumes: [{ capability: "material.procedural", contract: "material/1" }],
+    embed: "https://example.org/demo/",
+    bridge: "lab.bridge/1",
+  });
+  assert.equal(valid.status, "declared");
+  assert.equal(valid.errors.length, 0);
+});
+
+test("contract parser rejects unsafe entries and non-HTTPS embeds", () => {
+  const parsed = parseContractManifest({
+    schema: "lab.contract/1",
+    id: "bad repo id",
+    provides: [
+      { capability: "part.iso", contract: "mesh/1", entry: "../../secret.ts" },
+      { capability: "part.iso", contract: "mesh/1", entry: "src/parts.ts" },
+    ],
+    embed: "javascript:alert(1)",
+  });
+  assert.equal(parsed.status, "partial");
+  assert.equal(parsed.manifest?.id, "unknown");
+  assert.deepEqual(parsed.manifest?.provides, [{ capability: "part.iso", contract: "mesh/1", entry: "src/parts.ts" }]);
+  assert.equal(parsed.manifest?.embed, undefined);
 });
 
 test("source score is bounded and exposes its component breakdown", () => {

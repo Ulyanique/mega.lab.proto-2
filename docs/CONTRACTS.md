@@ -21,8 +21,8 @@ Planned: `audio/1`, `film/1`, `image/1`, `graph/1`, `terrain/2` (spherical), `la
 
 ## Joining the lab: `lab.contract.json`
 
-Put this file in the root of a repository (any language / stack). The sync reads it from
-`raw.githubusercontent.com/<owner>/<repo>/<branch>/lab.contract.json`, validates it, shows it in **Sources**
+Put this file in the root of a repository (any language / stack). Its normative JSON Schema is `schemas/lab.contract.schema.json`; run `npm run contracts:check` to validate this repository's declaration. The sync reads it from
+`raw.githubusercontent.com/<owner>/<repo>/<branch>/lab.contract.json`, validates and sanitizes it, shows it in **Sources**
 and rewards declared contracts in the score.
 
 ```json
