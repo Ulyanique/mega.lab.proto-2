@@ -7,7 +7,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/kernel/noise.test.ts src/kernel/procmat.test.ts src/kernel/upstream/parts-lab-4/adapter.test.ts src/ui/webglSupport.test.ts src/lib/classify.test.ts src/lib/bundledOverview.test.ts",
+    "test": "tsx --test src/game/relic.test.ts src/kernel/noise.test.ts src/kernel/procmat.test.ts src/kernel/upstream/parts-lab-4/adapter.test.ts src/ui/webglSupport.test.ts src/lib/classify.test.ts src/lib/bundledOverview.test.ts",
     "test:visual": "node scripts/visual-smoke.mjs"
   },
   "dependencies": {

@@ -6,6 +6,7 @@ import { FxSystem } from "@/kernel/fx";
 import { defaultSteel, materialToThree } from "@/kernel/bridge";
 import { clamp01, ihash, lerp, smoothstep } from "@/kernel/noise";
 import { CHUNK, avgColor, buildChunkGeometry, makeTerrainMaterial } from "./chunk";
+import { isOutsideRelicSpawnZone, relicScaleForSize } from "./relic";
 
 export interface Hud {
   x: number;
@@ -87,6 +88,7 @@ export class GameEngine {
   private steel = defaultSteel();
 
   private pos = new THREE.Vector3(0, 40, 0);
+  private spawnPosition = { x: 0, z: 0 };
   private vy = 0;
   private yaw = 0;
   private pitch = -0.05;
@@ -253,6 +255,7 @@ export class GameEngine {
 
   private respawn() {
     const sp = this.terrain.spawn();
+    this.spawnPosition = sp;
     this.pos.set(sp.x, this.ground(sp.x, sp.z) + EYE, sp.z);
     this.vy = 0;
     this.makeSpawnFire(sp.x, sp.z);
@@ -401,11 +404,15 @@ export class GameEngine {
     if (spec.relic && rng() < spec.relicDensity * 0.55) {
       const lx = rng() * CHUNK;
       const lz = rng() * CHUNK;
-      const y = T.height(ox + lx, oz + lz);
-      if (y > sea + 0.5) {
+      const wx = ox + lx;
+      const wz = oz + lz;
+      const y = T.height(wx, wz);
+      const safelyAwayFromSpawn = isOutsideRelicSpawnZone(wx, wz, this.spawnPosition, spec.relicMinDistance);
+      if (safelyAwayFromSpawn && y > sea + 0.5) {
         const mat = spec.relic.material ? materialToThree(spec.relic.material, 1) : this.steel;
         const mesh = new THREE.Mesh(spec.relic.mesh.geometry, mat);
-        const sc = spec.relicScale * (1 + rng() * 2.5);
+        const variation = 0.9 + rng() * 0.2;
+        const sc = relicScaleForSize(spec.relic.mesh.size, spec.relicSize, variation);
         mesh.scale.setScalar(sc);
         mesh.position.set(lx, y - spec.relic.mesh.size[1] * sc * 0.05, lz);
         mesh.rotation.set((rng() - 0.5) * 0.35, rng() * Math.PI * 2, (rng() - 0.5) * 0.35, "YXZ");

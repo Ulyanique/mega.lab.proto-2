@@ -92,7 +92,8 @@ export interface WorldSpec {
   flame: FxSpec | null;
   treeDensity: number;
   relicDensity: number;
-  relicScale: number;
+  relicSize: number;
+  relicMinDistance: number;
   campfireRate: number;
   fog: number;
   timeOfDay: number;
