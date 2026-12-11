@@ -82,10 +82,13 @@ export default function SourcesPanel() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const initial = window.setTimeout(() => void load(), 0);
     const h = () => void load();
     window.addEventListener("lab:synced", h);
-    return () => window.removeEventListener("lab:synced", h);
+    return () => {
+      window.clearTimeout(initial);
+      window.removeEventListener("lab:synced", h);
+    };
   }, [load]);
 
   const patch = async (name: string, body: Record<string, string>) => {

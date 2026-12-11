@@ -57,7 +57,9 @@ export default function NodesPanel() {
   const root = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ x: 30, y: 20, k: 0.85 });
   const viewRef = useRef(view);
-  viewRef.current = view;
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
   const drag = useRef<
     | { t: "pan"; sx: number; sy: number; vx: number; vy: number; moved: boolean }
     | { t: "node"; id: string; sx: number; sy: number; ox: number; oy: number }
@@ -357,7 +359,6 @@ function AddMenu({ menu, onPick, onClose }: { menu: MenuState; onPick: (t: strin
     const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
     return NODES.filter((n) => (!menu.from || n.inputs.some((p) => canConnect(menu.from!.type, p.type)))).filter((n) => toks.every((t) => `${n.title} ${n.cat} ${n.origin} ${n.type}`.toLowerCase().includes(t)));
   }, [q, menu.from]);
-  let lastCat = "";
   return (
     <div className="menu" style={{ left: Math.max(4, menu.sx), top: Math.max(4, menu.sy) }} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <input
@@ -378,8 +379,7 @@ function AddMenu({ menu, onPick, onClose }: { menu: MenuState; onPick: (t: strin
       />
       <div className="list">
         {list.map((n, k) => {
-          const head = n.cat !== lastCat ? n.cat : null;
-          lastCat = n.cat;
+          const head = k === 0 || n.cat !== list[k - 1]?.cat ? n.cat : null;
           return (
             <div key={n.type}>
               {head && <div className="cat">{head}</div>}

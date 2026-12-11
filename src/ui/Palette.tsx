@@ -32,14 +32,15 @@ export default function Palette() {
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
   const ref = useRef<HTMLInputElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (s.palette) {
+    if (!s.palette) return;
+    const timer = window.setTimeout(() => {
       setQ("");
       setI(0);
-      setTimeout(() => ref.current?.focus(), 10);
-    }
+      ref.current?.focus();
+    }, 10);
+    return () => window.clearTimeout(timer);
   }, [s.palette]);
 
   const cmds = useMemo<Cmd[]>(() => {
@@ -93,7 +94,7 @@ export default function Palette() {
         a.click();
       },
     });
-    list.push({ id: "pj-import", label: "Project: import graph JSON …", run: () => fileRef.current?.click() });
+    list.push({ id: "pj-import", label: "Project: import graph JSON …", run: () => document.getElementById("graph-import-file")?.click() });
     [128, 256, 512].forEach((r) => list.push({ id: `res-${r}`, label: `Graph: texture resolution ${r}`, hint: st.graph.res === r ? "current" : "", run: () => st.setRes(r) }));
     list.push({ id: "sync", label: "Sources: check upstream now", hint: "GitHub", run: syncNow });
     NODES.forEach((n) =>
@@ -108,10 +109,8 @@ export default function Palette() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.workspaces, s.projects, s.graph.res, s.palette]);
 
-  const shown = useMemo(() => {
-    const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return cmds.filter((c) => toks.every((t) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(t))).slice(0, 60);
-  }, [cmds, q]);
+  const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = cmds.filter((c) => toks.every((t) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(t))).slice(0, 60);
 
   const onImport = async (f: File | undefined) => {
     if (!f) return;
@@ -132,7 +131,7 @@ export default function Palette() {
 
   return (
     <>
-      <input ref={fileRef} type="file" accept=".json" hidden onChange={(e) => onImport(e.target.files?.[0])} />
+      <input id="graph-import-file" type="file" accept=".json" hidden onChange={(e) => onImport(e.target.files?.[0])} />
       {s.palette && (
         <div className="pal-bg" onPointerDown={() => s.setPalette(false)}>
           <div className="pal" onPointerDown={(e) => e.stopPropagation()}>

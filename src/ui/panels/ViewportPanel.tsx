@@ -35,7 +35,6 @@ export default function ViewportPanel() {
 
   useEffect(() => {
     eng.current?.show(target ?? "", port?.type ?? null, value);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, target, port?.type]);
 
   return (

@@ -26,12 +26,13 @@ function useUpstream(): Upstream {
     }
   }, []);
   useEffect(() => {
-    void load();
+    const initial = window.setTimeout(() => void load(), 0);
     const t = setInterval(load, 5 * 60_000);
     const h = () => void load();
     window.addEventListener("lab:synced", h);
     window.addEventListener("lab:seen", h);
     return () => {
+      window.clearTimeout(initial);
       clearInterval(t);
       window.removeEventListener("lab:synced", h);
       window.removeEventListener("lab:seen", h);

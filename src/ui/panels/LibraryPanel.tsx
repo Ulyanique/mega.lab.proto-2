@@ -39,7 +39,8 @@ export default function LibraryPanel() {
     setBusy(it.id);
     try {
       const doc = await fetch(`/api/remote?repo=mat.lab.proto-1&path=materials/${it.id}.json`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`upstream ${r.status}`))));
-      const id = addNode("mat.procmat", 180 + Math.random() * 120, 120 + Math.random() * 160);
+      const index = useLab.getState().graph.nodes.length;
+      const id = addNode("mat.procmat", 180 + (index % 5) * 24, 120 + Math.floor(index / 5) * 24);
       useLab.getState().setParam(id, "doc", doc);
       useLab.getState().setParam(id, "label", it.name);
       say(`imported ${it.name} (procmat/1, approximated)`);

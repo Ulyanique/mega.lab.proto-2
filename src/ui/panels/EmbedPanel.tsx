@@ -7,17 +7,21 @@ interface Src {
   kind: string;
 }
 
+function getSavedUrl(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return localStorage.getItem("lab.embed") ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export default function EmbedPanel() {
-  const [url, setUrl] = useState("");
-  const [draft, setDraft] = useState("");
+  const [url, setUrl] = useState(getSavedUrl);
+  const [draft, setDraft] = useState(getSavedUrl);
   const [list, setList] = useState<Src[]>([]);
 
   useEffect(() => {
-    const saved = localStorage.getItem("lab.embed");
-    if (saved) {
-      setUrl(saved);
-      setDraft(saved);
-    }
     fetch("/api/sources")
       .then((r) => r.json())
       .then((d: { sources: Src[] }) => setList((d.sources ?? []).filter((s) => s.homepage)))
