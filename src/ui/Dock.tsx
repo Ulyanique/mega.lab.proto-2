@@ -35,6 +35,8 @@ interface PanelDragPayload {
   id: string;
 }
 
+type DropTarget = { kind: "edge"; edge: DockEdge } | { kind: "tab" };
+
 function parsePanelDrag(value: string): PanelDragPayload | null {
   try {
     const payload = JSON.parse(value) as Partial<PanelDragPayload>;
@@ -45,42 +47,49 @@ function parsePanelDrag(value: string): PanelDragPayload | null {
 }
 
 function Frame({ leaf, maximised }: { leaf: Extract<Dock, { t: "leaf" }>; maximised?: boolean }) {
-  const { split, close, changePanel, maximise, floatPanel, dockLeafAt, dockFloatingAt } = useLab.getState();
-  const [dropEdge, setDropEdge] = useState<DockEdge | null>(null);
+  const { split, close, changePanel, maximise, floatPanel, dockLeafAt, dockFloatingAt, dockLeafAsTab, dockFloatingAsTab } = useLab.getState();
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const meta = PANELS.find((p) => p.id === leaf.panel)?.hint ?? "";
-  const edgeAt = (event: React.DragEvent<HTMLDivElement>): DockEdge | null => {
+  const targetAt = (event: React.DragEvent<HTMLDivElement>): DropTarget => {
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - bounds.left) / bounds.width;
     const y = (event.clientY - bounds.top) / bounds.height;
     const distances: [DockEdge, number][] = [["left", x], ["right", 1 - x], ["top", y], ["bottom", 1 - y]];
     const [edge, distance] = distances.reduce((closest, candidate) => candidate[1] < closest[1] ? candidate : closest);
-    return distance <= 0.26 ? edge : null;
+    return distance <= 0.26 ? { kind: "edge", edge } : { kind: "tab" };
   };
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     if (!event.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return;
-    const edge = edgeAt(event);
-    if (edge) {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-    }
-    setDropEdge((current) => current === edge ? current : edge);
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const target = targetAt(event);
+    setDropTarget((current) => current?.kind === target.kind && (current.kind === "tab" || (target.kind === "edge" && current.edge === target.edge)) ? current : target);
   };
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     const payload = parsePanelDrag(event.dataTransfer.getData(PANEL_DRAG_TYPE));
-    const edge = edgeAt(event);
-    if (!payload || !edge) return;
+    if (!payload) return;
     event.preventDefault();
     event.stopPropagation();
-    if (payload.kind === "dock") dockLeafAt(payload.id, leaf.id, edge);
-    else dockFloatingAt(payload.id, leaf.id, edge);
-    setDropEdge(null);
+    const target = targetAt(event);
+    if (target.kind === "edge") {
+      if (payload.kind === "dock") dockLeafAt(payload.id, leaf.id, target.edge);
+      else dockFloatingAt(payload.id, leaf.id, target.edge);
+    } else if (payload.kind === "dock") {
+      dockLeafAsTab(payload.id, leaf.id);
+    } else {
+      dockFloatingAsTab(payload.id, leaf.id);
+    }
+    setDropTarget(null);
   };
   const leaveFrame = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropEdge(null);
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null);
   };
-  const edgeLabel = dropEdge === "left" ? "Dock left" : dropEdge === "right" ? "Dock right" : dropEdge === "top" ? "Dock above" : dropEdge === "bottom" ? "Dock below" : "";
+  const previewClass = dropTarget?.kind === "edge" ? `preview-${dropTarget.edge}` : "preview-tab";
+  const dropLabel = dropTarget?.kind === "tab"
+    ? "Add as tab"
+    : dropTarget?.edge === "left" ? "Dock left" : dropTarget?.edge === "right" ? "Dock right" : dropTarget?.edge === "top" ? "Dock above" : dropTarget?.edge === "bottom" ? "Dock below" : "";
   return (
-    <div className={`frame ${dropEdge ? `drop-target drop-${dropEdge}` : ""}`} onPointerDownCapture={() => (focus.leaf = leaf.id)} onDragOver={handleDragOver} onDragLeave={leaveFrame} onDrop={handleDrop}>
+    <div className={`frame ${dropTarget ? `drop-target drop-${dropTarget.kind}` : ""}`} onPointerDownCapture={() => (focus.leaf = leaf.id)} onDragOver={handleDragOver} onDragLeave={leaveFrame} onDrop={handleDrop}>
       <div
         className="head"
         draggable
@@ -88,7 +97,7 @@ function Frame({ leaf, maximised }: { leaf: Extract<Dock, { t: "leaf" }>; maximi
           event.dataTransfer.setData(PANEL_DRAG_TYPE, JSON.stringify({ kind: "dock", id: leaf.id } satisfies PanelDragPayload));
           event.dataTransfer.effectAllowed = "move";
         }}
-        onDragEnd={() => setDropEdge(null)}
+        onDragEnd={() => setDropTarget(null)}
         onDoubleClick={() => maximise(maximised ? null : leaf.id)}
       >
         <select value={leaf.panel} onChange={(event) => changePanel(leaf.id, event.target.value as PanelId)} aria-label="panel type">
@@ -107,7 +116,7 @@ function Frame({ leaf, maximised }: { leaf: Extract<Dock, { t: "leaf" }>; maximi
         </div>
       </div>
       <div className="body"><Panel id={leaf.panel} /></div>
-      {dropEdge && <div className={`dock-drop-preview preview-${dropEdge}`} aria-hidden="true"><span>{edgeLabel}</span></div>}
+      {dropTarget && <div className={`dock-drop-preview ${previewClass}`} aria-hidden="true"><span>{dropLabel}</span></div>}
     </div>
   );
 }
@@ -118,9 +127,25 @@ function EmptyDock() {
 
 function Tree({ d }: { d: Dock }) {
   const ratio = useLab((s) => s.ratio);
+  const activateTab = useLab((s) => s.activateTab);
   const ref = useRef<HTMLDivElement>(null);
   if (d.t === "empty") return <EmptyDock />;
   if (d.t === "leaf") return <Frame leaf={d} />;
+  if (d.t === "tabs") {
+    const active = d.items[d.active];
+    return (
+      <div className="tab-group">
+        <div className="tab-strip" role="tablist" aria-label="Panel tabs">
+          {d.items.map((item, index) => {
+            const panel = leaves(item)[0]?.panel;
+            const title = PANELS.find((candidate) => candidate.id === panel)?.title ?? "Panel";
+            return <button key={item.id} className={`dock-tab ${index === d.active ? "active" : ""}`} role="tab" aria-selected={index === d.active} onClick={() => activateTab(d.id, index)}>{title}</button>;
+          })}
+        </div>
+        <div className="tab-content" role="tabpanel">{active && <Tree d={active} />}</div>
+      </div>
+    );
+  }
   const onDown = (e: React.PointerEvent) => {
     e.preventDefault();
     const rect = ref.current!.getBoundingClientRect();

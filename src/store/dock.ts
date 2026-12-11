@@ -14,6 +14,7 @@ export const PANELS: { id: PanelId; title: string; hint: string }[] = [
 export type Dock =
   | { t: "leaf"; id: string; panel: PanelId }
   | { t: "empty"; id: string }
+  | { t: "tabs"; id: string; active: number; items: Dock[] }
   | { t: "split"; id: string; dir: "h" | "v"; ratio: number; a: Dock; b: Dock };
 
 export type TaskbarSide = "top" | "right" | "bottom" | "left";
@@ -49,29 +50,41 @@ export const split = (dir: "h" | "v", ratio: number, a: Dock, b: Dock): Dock => 
 export function mapDock(d: Dock, fn: (d: Dock) => Dock): Dock {
   const r = fn(d);
   if (r.t === "split") return { ...r, a: mapDock(r.a, fn), b: mapDock(r.b, fn) };
+  if (r.t === "tabs") return { ...r, items: r.items.map((item) => mapDock(item, fn)) };
   return r;
 }
 
 export function findLeaf(d: Dock, id: string): Extract<Dock, { t: "leaf" }> | null {
   if (d.t === "leaf") return d.id === id ? d : null;
   if (d.t === "split") return findLeaf(d.a, id) ?? findLeaf(d.b, id);
+  if (d.t === "tabs") return d.items.map((item) => findLeaf(item, id)).find((item) => item !== null) ?? null;
   return null;
 }
 
 export function leaves(d: Dock): Extract<Dock, { t: "leaf" }>[] {
   if (d.t === "leaf") return [d];
-  return d.t === "split" ? [...leaves(d.a), ...leaves(d.b)] : [];
+  if (d.t === "split") return [...leaves(d.a), ...leaves(d.b)];
+  return d.t === "tabs" ? d.items.flatMap(leaves) : [];
 }
 
 export function splitLeaf(d: Dock, id: string, dir: "h" | "v", panel: PanelId): Dock {
   if (d.t === "empty") return d.id === id ? leaf(panel) : d;
   if (d.t === "leaf") return d.id === id ? split(dir, 0.5, d, leaf(panel)) : d;
-  return { ...d, a: splitLeaf(d.a, id, dir, panel), b: splitLeaf(d.b, id, dir, panel) };
+  if (d.t === "split") return { ...d, a: splitLeaf(d.a, id, dir, panel), b: splitLeaf(d.b, id, dir, panel) };
+  return { ...d, items: d.items.map((item) => splitLeaf(item, id, dir, panel)) };
 }
 
 export function removeLeaf(d: Dock, id: string): Dock {
   if (d.t === "empty") return d;
   if (d.t === "leaf") return d.id === id ? emptyDock() : d;
+  if (d.t === "tabs") {
+    const items = d.items.map((item) => removeLeaf(item, id));
+    const kept = items.flatMap((item) => item.t === "empty" ? [] : [item]);
+    if (!kept.length) return emptyDock();
+    if (kept.length === 1) return kept[0];
+    const active = items.slice(0, d.active).filter((item) => item.t !== "empty").length;
+    return { ...d, items: kept, active: Math.min(active, kept.length - 1) };
+  }
   if (d.a.t === "leaf" && d.a.id === id) return d.b;
   if (d.b.t === "leaf" && d.b.id === id) return d.a;
   const a = removeLeaf(d.a, id);
@@ -92,10 +105,46 @@ export function insertLeafAtEdge(d: Dock, targetId: string, panel: PanelId, id: 
       ? split("h", 0.5, before ? inserted : d, before ? d : inserted)
       : split("v", 0.5, before ? inserted : d, before ? d : inserted);
   }
+  if (d.t === "tabs") {
+    const items = d.items.map((item) => insertLeafAtEdge(item, targetId, panel, id, edge));
+    return items.some((item, index) => item !== d.items[index]) ? { ...d, items } : d;
+  }
   const a = insertLeafAtEdge(d.a, targetId, panel, id, edge);
   if (a !== d.a) return { ...d, a };
   const b = insertLeafAtEdge(d.b, targetId, panel, id, edge);
   return b !== d.b ? { ...d, b } : d;
+}
+
+export function tabLeafIntoTarget(d: Dock, targetId: string, panel: PanelId, id: string): Dock {
+  if (d.t === "empty") return d;
+  if (d.t === "leaf") {
+    return d.id === targetId ? { t: "tabs", id: uid(), active: 1, items: [d, { t: "leaf", id, panel }] } : d;
+  }
+  if (d.t === "split") {
+    const a = tabLeafIntoTarget(d.a, targetId, panel, id);
+    if (a !== d.a) return { ...d, a };
+    const b = tabLeafIntoTarget(d.b, targetId, panel, id);
+    return b !== d.b ? { ...d, b } : d;
+  }
+  const directTab = d.items.findIndex((item) => item.t === "leaf" && item.id === targetId);
+  if (directTab >= 0) return { ...d, active: d.items.length, items: [...d.items, { t: "leaf", id, panel }] };
+  const items = d.items.map((item) => tabLeafIntoTarget(item, targetId, panel, id));
+  return items.some((item, index) => item !== d.items[index]) ? { ...d, items } : d;
+}
+
+export function setActiveTab(d: Dock, groupId: string, active: number): Dock {
+  if (d.t === "tabs" && d.id === groupId) return { ...d, active: Math.max(0, Math.min(d.items.length - 1, active)) };
+  if (d.t === "split") {
+    const a = setActiveTab(d.a, groupId, active);
+    if (a !== d.a) return { ...d, a };
+    const b = setActiveTab(d.b, groupId, active);
+    return b !== d.b ? { ...d, b } : d;
+  }
+  if (d.t === "tabs") {
+    const items = d.items.map((item) => setActiveTab(item, groupId, active));
+    return items.some((item, index) => item !== d.items[index]) ? { ...d, items } : d;
+  }
+  return d;
 }
 
 export function setPanel(d: Dock, id: string, panel: PanelId): Dock {
@@ -125,6 +174,7 @@ export function isDock(value: unknown): value is Dock {
   const node = value as Record<string, unknown>;
   if (node.t === "empty") return typeof node.id === "string";
   if (node.t === "leaf") return typeof node.id === "string" && typeof node.panel === "string" && PANEL_IDS.has(node.panel as PanelId);
+  if (node.t === "tabs") return typeof node.id === "string" && Array.isArray(node.items) && node.items.length > 0 && Number.isInteger(node.active) && (node.active as number) >= 0 && (node.active as number) < node.items.length && node.items.every(isDock);
   return node.t === "split" && typeof node.id === "string" && (node.dir === "h" || node.dir === "v") && typeof node.ratio === "number" && Number.isFinite(node.ratio) && node.ratio > 0 && node.ratio < 1 && isDock(node.a) && isDock(node.b);
 }
 

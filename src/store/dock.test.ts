@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { builtinWorkspaces, insertLeafAtEdge, leaf, migrateDefaultWorldDock, normalizeWorkspaceLayout, removeLeaf, split, splitLeaf, workspaceDocument } from "./dock";
+import { builtinWorkspaces, insertLeafAtEdge, leaf, migrateDefaultWorldDock, normalizeWorkspaceLayout, removeLeaf, setActiveTab, split, splitLeaf, tabLeafIntoTarget, workspaceDocument } from "./dock";
 
 test("default World workspace migration opens more room for graph and inspector", () => {
   const saved = split("h", 0.62, leaf("game"), split("v", 0.6, leaf("nodes"), leaf("inspector")));
@@ -68,4 +68,23 @@ test("panels insert at the requested edge while preserving target identity", () 
   if (below.t !== "split" || below.a.t !== "leaf" || below.b.t !== "leaf") throw new Error("expected two stacked leaves");
   assert.equal(below.dir, "v");
   assert.equal(below.b.panel, "game");
+});
+
+test("center drops form persistent tab groups and removing tabs selects a valid neighbor", () => {
+  const target = leaf("inspector");
+  const group = tabLeafIntoTarget(target, target.id, "nodes", "source");
+  assert.equal(group.t, "tabs");
+  if (group.t !== "tabs") throw new Error("expected a tab group");
+  assert.equal(group.active, 1);
+  assert.deepEqual(group.items.map((item) => item.t === "leaf" ? item.panel : "group"), ["inspector", "nodes"]);
+  const switched = setActiveTab(group, group.id, 0);
+  assert.equal(switched.t, "tabs");
+  if (switched.t !== "tabs") throw new Error("expected the tab group to remain");
+  assert.equal(switched.active, 0);
+  const removedActive = removeLeaf(switched, target.id);
+  assert.equal(removedActive.t, "leaf");
+  if (removedActive.t !== "leaf") throw new Error("one remaining tab should unwrap");
+  assert.equal(removedActive.panel, "nodes");
+  const restored = normalizeWorkspaceLayout(workspaceDocument({ dock: group, floating: [], taskbarSide: "bottom" }), target);
+  assert.deepEqual(restored.dock, group);
 });

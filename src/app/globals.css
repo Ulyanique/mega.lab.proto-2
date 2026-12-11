@@ -290,6 +290,35 @@ textarea {
 .dock-drop-preview.preview-top, .dock-drop-preview.preview-bottom { left: 0; right: 0; height: 26%; }
 .dock-drop-preview.preview-top { top: 0; }
 .dock-drop-preview.preview-bottom { bottom: 0; }
+.dock-drop-preview.preview-tab { inset: 26%; border-radius: 4px; background: color-mix(in srgb, var(--acc) 28%, #111d); }
+.tab-group { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; flex-direction: column; }
+.tab-strip {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  height: 25px;
+  gap: 2px;
+  padding: 0 4px;
+  overflow-x: auto;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line2);
+}
+.dock-tab {
+  flex: none;
+  padding: 0 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.dock-tab:hover { color: var(--fg); background: var(--raise); }
+.dock-tab.active { color: var(--acc); border-bottom-color: var(--acc); }
+.tab-content { flex: 1; min-width: 0; min-height: 0; }
+.tab-content > .frame, .tab-content > .split, .tab-content > .tab-group { width: 100%; height: 100%; }
 .head {
   height: 22px;
   flex: none;

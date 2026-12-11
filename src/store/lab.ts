@@ -7,7 +7,7 @@ import { groupIdFromNodeType, groupNodeType, resolveNodeDefinition } from "@/ker
 import { evaluate, scheduleEvaluate } from "@/kernel/runtime";
 import { starterGraph } from "@/kernel/defaultGraph";
 import { createProject, entryGraph, migrateProject, type GroupDefinition, type ProjectDocument } from "@/kernel/project";
-import { PANELS, builtinWorkspaces, emptyDock, findLeaf, leaves, migrateDefaultWorldDock, normalizeWorkspaceLayout, insertLeafAtEdge, removeLeaf, setPanel, setRatio, splitLeaf, swapPanels, uid, workspaceDocument, type Dock, type DockEdge, type FloatingWindow, type PanelId, type TaskbarSide, type Workspace, type WorkspaceLayout } from "./dock";
+import { PANELS, builtinWorkspaces, emptyDock, findLeaf, leaves, migrateDefaultWorldDock, normalizeWorkspaceLayout, insertLeafAtEdge, removeLeaf, setActiveTab, setPanel, tabLeafIntoTarget, setRatio, splitLeaf, swapPanels, uid, workspaceDocument, type Dock, type DockEdge, type FloatingWindow, type PanelId, type TaskbarSide, type Workspace, type WorkspaceLayout } from "./dock";
 
 const VIEWABLE: PortType[] = ["tex", "material", "mesh", "object", "fx", "terrain", "world", "scene"];
 const IMAGE: PortType[] = ["tex", "material"];
@@ -83,6 +83,9 @@ interface LabState {
   dockFloating: (id: string) => void;
   dockLeafAt: (sourceId: string, targetId: string, edge: DockEdge) => void;
   dockFloatingAt: (windowId: string, targetId: string, edge: DockEdge) => void;
+  dockLeafAsTab: (sourceId: string, targetId: string) => void;
+  dockFloatingAsTab: (windowId: string, targetId: string) => void;
+  activateTab: (groupId: string, index: number) => void;
   openPanel: (panel: PanelId) => void;
   setTaskbarSide: (side: TaskbarSide) => void;
   setPalette: (v: boolean) => void;
@@ -681,6 +684,29 @@ export const useLab = create<LabState>((set, get) => {
       const dock = insertLeafAtEdge(s.dock, targetId, window.panel, window.id, edge);
       if (dock !== s.dock) touchLayout({ dock, floating: s.floating.filter((item) => item.id !== windowId) });
     },
+
+    dockLeafAsTab: (sourceId, targetId) => {
+      const s = get();
+      if (sourceId === targetId) return;
+      const source = findLeaf(s.dock, sourceId);
+      if (!source || !findLeaf(s.dock, targetId)) return;
+      const withoutSource = removeLeaf(s.dock, sourceId);
+      const dock = tabLeafIntoTarget(withoutSource, targetId, source.panel, source.id);
+      if (dock !== withoutSource) {
+        set({ maxLeaf: null });
+        touchDock(dock);
+      }
+    },
+
+    dockFloatingAsTab: (windowId, targetId) => {
+      const s = get();
+      const window = s.floating.find((item) => item.id === windowId);
+      if (!window || !findLeaf(s.dock, targetId)) return;
+      const dock = tabLeafIntoTarget(s.dock, targetId, window.panel, window.id);
+      if (dock !== s.dock) touchLayout({ dock, floating: s.floating.filter((item) => item.id !== windowId) });
+    },
+
+    activateTab: (groupId, index) => touchDock(setActiveTab(get().dock, groupId, index)),
 
     openPanel: (panel) => {
       const s = get();

@@ -72,7 +72,7 @@ Current behavior is still graph-centric: saves persist one `Graph`, node impleme
 ## 4 · Lab / editor
 
 - ◐ Ctrl/⌘-click multi-select and reusable node groups are implemented; ☐ box-select, undo/redo, copy/paste, comments/frames, and minimap remain.
-- ◐ Detachable floating panel windows (move/resize, minimize, maximize, close, restore and redock), edge drag-to-dock, and a taskbar movable to any workspace edge are implemented; ☐ tab groups, per-workspace graph focus, and multi-monitor detach remain.
+- ◐ Detachable floating panel windows (move/resize, minimize, maximize, close, restore and redock), edge drag-to-dock, tab groups, and a taskbar movable to any workspace edge are implemented; ☐ per-workspace graph focus and multi-monitor detach remain.
 - ☐ Image mode: layers, brush, 2D compositor; texture baking to PNG sets (albedo/normal/ORM) and glTF export of parts/scenes; STL/STEP export for parts (`parts.lab` scripts).
 - ☐ **Machine builder**: assemblies with mates/joints, kinematics, BOM and mass properties; consumes `part.iso` instances.
 - ☐ GPU execution of texture nodes (GLSL) with the CPU evaluator as fallback; async evaluation in a worker with progress.
