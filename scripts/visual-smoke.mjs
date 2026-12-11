@@ -65,7 +65,7 @@ try {
   await page.getByText("Catalog Part", { exact: true }).first().waitFor({ state: "visible", timeout: 30_000 });
   await page.screenshot({ path: resolve(outputDir, "imported-catalog-part.png"), fullPage: true });
 
-  await page.getByRole("button", { name: "detach as floating window" }).first().click();
+  await page.getByRole("button", { name: "Detach panel to floating window" }).first().click();
   const floating = page.locator(".floating-window").first();
   await floating.waitFor({ state: "visible" });
   await page.screenshot({ path: resolve(outputDir, "floating-panel.png"), fullPage: true });
@@ -84,7 +84,7 @@ try {
   const dropTarget = dockFrames.nth(1);
   await dockFrames.nth(0).locator(".head").dragTo(dropTarget, { targetPosition: { x: 4, y: 100 } });
   assert.equal(await dockFrames.count(), dockFrameCount, "edge docking moves a panel without losing it");
-  await dockFrames.first().getByRole("button", { name: "detach as floating window" }).click();
+  await dockFrames.first().getByRole("button", { name: "Detach panel to floating window" }).click();
   const edgeDockWindow = page.locator(".floating-window").first();
   await edgeDockWindow.waitFor({ state: "visible" });
   const edgeDropTarget = page.locator(".workspace-canvas .frame").nth(1);
