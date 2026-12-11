@@ -322,8 +322,7 @@ textarea {
 }
 .head .tools {
   display: flex;
-  flex: none;
-  opacity: 0.62;
+  opacity: 0;
   transition: opacity 0.12s;
 }
 .frame:hover .head .tools {
@@ -351,21 +350,6 @@ textarea {
   color: var(--fg);
   background: var(--raise);
 }
-.head .tools .ib { flex: none; }
-.head .tools .detach-action {
-  width: auto;
-  min-width: 48px;
-  gap: 3px;
-  padding: 0 4px;
-  color: var(--acc);
-}
-.detach-action span { font-size: 9px; font-weight: 600; letter-spacing: 0.02em; }
-.frame { container-type: inline-size; }
-@container (max-width: 320px) {
-  .head .meta { display: none; }
-  .head select { max-width: 62px; overflow: hidden; }
-}
-
 .ib svg {
   width: 12px;
   height: 12px;

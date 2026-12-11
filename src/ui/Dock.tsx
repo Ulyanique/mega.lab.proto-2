@@ -99,7 +99,7 @@ function Frame({ leaf, maximised }: { leaf: Extract<Dock, { t: "leaf" }>; maximi
         <div className="tools">
           <button className="ib" title="split right" onClick={() => split(leaf.id, "h")}><Icon d="M1.5 1.5h9v9h-9zM6 1.5v9" /></button>
           <button className="ib" title="split down" onClick={() => split(leaf.id, "v")}><Icon d="M1.5 1.5h9v9h-9zM1.5 6h9" /></button>
-          <button className="ib detach-action" aria-label="Detach panel to floating window" title="Detach panel to floating window" onClick={() => floatPanel(leaf.id)}><Icon d="M4 2h6v6M10 2L5 7M2 5v5h5" /><span>Float</span></button>
+          <button className="ib" title="detach as floating window" onClick={() => floatPanel(leaf.id)}><Icon d="M4 2h6v6M10 2L5 7M2 5v5h5" /></button>
           <button className="ib" title={maximised ? "restore" : "maximise"} onClick={() => maximise(maximised ? null : leaf.id)}>
             <Icon d={maximised ? "M3 1.5v1.5h-1.5M9 1.5v1.5h1.5M3 10.5v-1.5h-1.5M9 10.5v-1.5h1.5" : "M1.5 4.5v-3h3M10.5 4.5v-3h-3M1.5 7.5v3h3M10.5 7.5v3h-3"} />
           </button>
