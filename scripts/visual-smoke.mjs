@@ -35,6 +35,9 @@ try {
   await page.locator(".shell").waitFor({ state: "visible", timeout: 30_000 });
   await page.getByText("LABS.HUB", { exact: true }).waitFor({ state: "visible" });
   await page.locator(".frame").first().waitFor({ state: "visible" });
+  await page.locator(".nd.sel1").filter({ hasText: "Scene Out" }).waitFor({ state: "visible", timeout: 30_000 });
+  await page.locator(".nd").filter({ hasText: /ISO 4017.*M10×40/ }).waitFor({ state: "visible", timeout: 30_000 });
+  await page.locator(".nd").filter({ hasText: /ISO 15.*6204/ }).waitFor({ state: "visible", timeout: 30_000 });
   await page.screenshot({ path: resolve(outputDir, "lab-home.png"), fullPage: true });
 
   await page.getByRole("button", { name: "⌘K" }).click();

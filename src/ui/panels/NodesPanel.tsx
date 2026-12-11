@@ -1,7 +1,7 @@
 "use client";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
-import { NODES, NODE_MAP, isMat, isTex } from "@/kernel/nodes";
+import { NODES, NODE_MAP, isMat, isMesh, isTex } from "@/kernel/nodes";
 import { PORT_COLOR, canConnect, type GNode, type PortType, type Tex, type Value } from "@/kernel/types";
 import { constTex, texToCanvas } from "@/kernel/texture";
 import { useResult } from "../hooks";
@@ -17,6 +17,24 @@ function metrics(n: GNode) {
   const thumb = !!d?.outputs.some((o) => o.type === "tex" || o.type === "material");
   return { d, rows, thumb, h: HEAD + rows * ROW + 6 + (thumb ? TH : 0) };
 }
+
+function nodeLabel(n: GNode, output: Record<string, Value> | undefined): string {
+  if (n.type === "part.iso" || n.type === "part.catalog") {
+    const mesh = output?.out;
+    if (isMesh(mesh)) return mesh.designation;
+
+    const params = n.params;
+    if (n.type === "part.catalog") return String(params.partId ?? "Catalog Part");
+    const standard = String(params.std ?? "ISO Part");
+    if (standard === "ISO 15") return `Bearing ${String(params.bearing ?? "6204")} · ${standard}`;
+    if (standard === "ISO 53") return `Gear m${String(params.module ?? 2)} z${String(params.teeth ?? 24)} · ${standard}`;
+    const size = String(params.size ?? "M10");
+    const length = String(params.length ?? 40);
+    return `${size}×${length} · ${standard}`;
+  }
+  return NODE_MAP.get(n.type)?.title ?? n.type;
+}
+
 const portY = (n: GNode, i: number) => n.y + HEAD + i * ROW + ROW / 2 + 1;
 
 function thumbOf(out: Record<string, Value> | undefined, outs: { id: string }[]): Tex | null {
@@ -292,10 +310,11 @@ export default function NodesPanel() {
           const m = metrics(n);
           const d = m.d;
           const err = res.err.get(n.id);
+          const label = nodeLabel(n, res.out.get(n.id));
           return (
-            <div key={n.id} data-node={n.id} className={`nd ${selected === n.id ? "sel1" : ""} ${err ? "err" : ""}`} style={{ left: n.x, top: n.y, width: W, height: m.h }} title={err}>
+            <div key={n.id} data-node={n.id} className={`nd ${selected === n.id ? "sel1" : ""} ${err ? "err" : ""}`} style={{ left: n.x, top: n.y, width: W, height: m.h }} title={err ?? label}>
               <div className="nd-h">
-                <b style={{ fontWeight: 500 }}>{d?.title ?? n.type}</b>
+                <b title={label} style={{ fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</b>
                 <span>{d?.origin}</span>
               </div>
               {Array.from({ length: m.rows }).map((_, i) => {

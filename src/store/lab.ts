@@ -167,7 +167,11 @@ export const useLab = create<LabState>((set, get) => {
       const wsId = LS.get<string>("lab.ws", "lab");
       const workspaces = [...builtins, ...custom];
       const cur = workspaces.find((x) => x.id === wsId) ?? workspaces[0];
-      set({ graph, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, hydrated: true });
+      const initialSelection = graph.nodes.find((n) => n.type === "out.scene")?.id ?? graph.nodes[0]?.id ?? null;
+      const focusedTargets = initialSelection
+        ? targetsFor(graph, initialSelection, { v: get().viewTarget, i: get().imageTarget })
+        : {};
+      set({ graph, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, selected: initialSelection, ...focusedTargets, hydrated: true });
       evaluate(graph);
     },
 
