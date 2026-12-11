@@ -61,6 +61,18 @@ export default function Palette() {
         },
       }),
     );
+    const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform);
+    const mod = mac ? "⌘" : "Ctrl+";
+    const shiftZ = mac ? "⌘⇧Z" : "Ctrl+Shift+Z";
+    list.push({ id: "ed-undo", label: "Edit: undo", hint: `${mod}Z${st.canUndo ? "" : " · nothing to undo"}`, run: () => useLab.getState().undo() });
+    list.push({ id: "ed-redo", label: "Edit: redo", hint: `${shiftZ}${st.canRedo ? "" : " · nothing to redo"}`, run: () => useLab.getState().redo() });
+    list.push({ id: "ed-all", label: "Edit: select all nodes", hint: `${mod}A`, run: () => useLab.getState().selectAll() });
+    if (st.selectedNodes.length > 0) {
+      list.push({ id: "ed-copy", label: "Edit: copy selected", hint: `${mod}C`, run: () => void useLab.getState().copyNodes() });
+      list.push({ id: "ed-dup", label: "Edit: duplicate selected", hint: `${mod}D`, run: () => void useLab.getState().duplicateNodes() });
+      list.push({ id: "ed-del", label: "Edit: delete selected", hint: "Del", run: () => useLab.getState().removeNodes(useLab.getState().selectedNodes) });
+    }
+    list.push({ id: "ed-paste", label: "Edit: paste", hint: `${mod}V`, run: () => void useLab.getState().pasteNodes() });
     list.push({ id: "pj-save", label: "Project: save", run: () => st.saveProject() });
     list.push({
       id: "pj-saveas",
@@ -157,10 +169,28 @@ export default function Palette() {
     );
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.workspaces, s.projects, s.graph.res, s.graphId, s.projectDocument, s.selectedNodes, s.groupPath, s.palette]);
+  }, [s.workspaces, s.projects, s.graph.res, s.graphId, s.projectDocument, s.selectedNodes, s.groupPath, s.palette, s.canUndo, s.canRedo]);
 
   const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = cmds.filter((c) => toks.every((t) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(t))).slice(0, 60);
+  const shown = useMemo(() => {
+    const matched = cmds.filter((c) => toks.every((t) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(t)));
+    if (!toks.length) return matched.slice(0, 80);
+    // rank: label starts with query > word-start match > anywhere
+    const score = (c: Cmd) => {
+      const l = c.label.toLowerCase();
+      const tail = l.includes(": ") ? l.slice(l.indexOf(": ") + 2) : l;
+      if (toks.every((t) => tail.startsWith(t) || l.startsWith(t))) return 0;
+      if (toks.every((t) => l.includes(` ${t}`) || l.startsWith(t))) return 1;
+      return 2;
+    };
+    return matched.map((c, idx) => ({ c, idx, sc: score(c) })).sort((a, b) => a.sc - b.sc || a.idx - b.idx).map((x) => x.c).slice(0, 80);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cmds, q]);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(".it.on")?.scrollIntoView({ block: "nearest" });
+  }, [i, shown]);
 
   const onImport = async (f: File | undefined) => {
     if (!f) return;
@@ -204,14 +234,34 @@ export default function Palette() {
                 else if (e.key === "Escape") s.setPalette(false);
               }}
             />
-            <div className="list">
-              {shown.map((c, k) => (
-                <div key={c.id} className={`it ${k === i ? "on" : ""}`} onMouseEnter={() => setI(k)} onClick={() => run(c)}>
-                  <span>{c.label}</span>
-                  <small>{c.hint}</small>
-                </div>
-              ))}
+            <div className="list" ref={listRef} role="listbox">
+              {shown.map((c, k) => {
+                const group = c.label.includes(": ") ? c.label.slice(0, c.label.indexOf(": ")) : "";
+                const prev = k > 0 ? shown[k - 1].label : "";
+                const prevGroup = prev.includes(": ") ? prev.slice(0, prev.indexOf(": ")) : "";
+                const title = !toks.length && group && group !== prevGroup ? group : null;
+                const label = group ? c.label.slice(group.length + 2) : c.label;
+                return (
+                  <div key={c.id}>
+                    {title && <div className="pal-cat">{title}</div>}
+                    <div className={`it ${k === i ? "on" : ""}`} role="option" aria-selected={k === i} onMouseEnter={() => setI(k)} onClick={() => run(c)}>
+                      <span>
+                        {toks.length > 0 && group && <span className="dim">{group} · </span>}
+                        {label}
+                      </span>
+                      <small>{c.hint}</small>
+                    </div>
+                  </div>
+                );
+              })}
               {!shown.length && <div className="it dim">nothing found</div>}
+            </div>
+            <div className="pal-foot">
+              <span><kbd>Up</kbd> <kbd>Down</kbd> navigate</span>
+              <span><kbd>Enter</kbd> run</span>
+              <span><kbd>esc</kbd> close</span>
+              <span className="grow" />
+              <span>{shown.length} result{shown.length === 1 ? "" : "s"}</span>
             </div>
           </div>
         </div>

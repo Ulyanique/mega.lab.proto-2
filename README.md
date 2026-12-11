@@ -68,6 +68,6 @@ ROADMAP.md      implementation backlog and current gaps
 
 * **Workspaces** (top bar): Lab, World, Play, Textures, Hub + your own (`⌘K → Workspace: save current layout`).
   Panel header: type selector, split, maximise (double-click), close; drag a header onto another to swap.
-* **Nodes**: `Space`/double-click to add, drag a port into empty space to add-and-connect, `Del` to remove, wheel to zoom.
+* **Nodes**: undo/redo (`Ctrl+Z` / `Ctrl+Shift+Z`, coalesced drags and slider edits), copy/paste/duplicate (`Ctrl+C/V/D`; duplicates stay wired to their inputs), select all (`Ctrl+A`), `Shift`+drag marquee selection, multi-node drag, bottom toolbar with zoom/fit/counters. `Space`/double-click to add, drag a port into empty space to add-and-connect, `Del` to remove, wheel to zoom.
   Select any node: **3D** shows it by contract (mesh, material, scene, fx, terrain, world), **Image** shows its maps.
 * **Game**: add/edit the `World` node; the running game updates live. WASD · Shift · Space · F fly · T time · R respawn.

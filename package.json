@@ -8,10 +8,10 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "contracts:check": "tsx scripts/check-contracts.ts",
-    "test": "tsx --test src/game/relic.test.ts src/kernel/noise.test.ts src/kernel/portable.test.ts src/kernel/project.test.ts src/kernel/groups.test.ts src/kernel/procmat.test.ts src/kernel/upstream/parts-lab-4/adapter.test.ts src/ui/webglSupport.test.ts src/store/dock.test.ts src/store/projects.test.ts src/lib/classify.test.ts src/lib/bundledOverview.test.ts",
-    "test:visual": "node scripts/visual-smoke.mjs"
+    "test": "tsx --test src/game/relic.test.ts src/kernel/noise.test.ts src/kernel/portable.test.ts src/kernel/project.test.ts src/kernel/groups.test.ts src/kernel/procmat.test.ts src/kernel/upstream/parts-lab-4/adapter.test.ts src/ui/webglSupport.test.ts src/store/dock.test.ts src/store/projects.test.ts src/lib/classify.test.ts src/lib/bundledOverview.test.ts src/store/history.test.ts"
   },
   "dependencies": {
+    "@sparticuz/chromium": "^158.0.1",
     "@types/three": "^0.187.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
@@ -19,15 +19,16 @@
     "drizzle-orm": "0.45.2",
     "next": "16.4.6",
     "pg": "8.20.0",
+    "playwright-core": "^1.66.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "three": "^0.187.0",
     "three-bvh-csg": "^0.0.19",
     "three-mesh-bvh": "^0.10.0",
+    "tsx": "^4.23.15",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@sparticuz/chromium": "^158.0.1",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
     "@types/pg": "8.18.0",
@@ -36,10 +37,8 @@
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.4.6",
-    "playwright-core": "^1.66.0",
     "postcss": "8.5.23",
     "tailwindcss": "4.1.17",
-    "tsx": "^4.23.15",
     "typescript": "5.9.3"
   }
 }

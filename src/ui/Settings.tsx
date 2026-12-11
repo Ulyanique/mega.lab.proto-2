@@ -94,6 +94,10 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             <div className="settings-section-title">Keyboard shortcuts</div>
             <div className="settings-shortcut"><span>Command palette</span><kbd>⌘ K</kbd><kbd>Ctrl K</kbd></div>
             <div className="settings-shortcut"><span>Environment settings</span><kbd>⌘ ,</kbd><kbd>Ctrl ,</kbd></div>
+            <div className="settings-shortcut"><span>Undo / redo</span><kbd>Ctrl Z</kbd><kbd>Ctrl Shift Z</kbd></div>
+            <div className="settings-shortcut"><span>Copy / paste / duplicate nodes</span><kbd>Ctrl C</kbd><kbd>Ctrl V</kbd><kbd>Ctrl D</kbd></div>
+            <div className="settings-shortcut"><span>Select all / marquee select</span><kbd>Ctrl A</kbd><kbd>Shift + drag</kbd></div>
+            <div className="settings-shortcut"><span>Add node / delete / fit view</span><kbd>Space</kbd><kbd>Del</kbd><kbd>F</kbd></div>
             <div className="settings-shortcut"><span>Close dialog</span><kbd>Esc</kbd></div>
           </section>
         </div>

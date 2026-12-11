@@ -7,6 +7,7 @@ import { groupIdFromNodeType, groupNodeType, resolveNodeDefinition } from "@/ker
 import { evaluate, scheduleEvaluate } from "@/kernel/runtime";
 import { starterGraph } from "@/kernel/defaultGraph";
 import { createProject, entryGraph, migrateProject, type GroupDefinition, type ProjectDocument } from "@/kernel/project";
+import { createHistory } from "./history";
 import { PANELS, builtinWorkspaces, emptyDock, findLeaf, leaves, migrateDefaultWorldDock, normalizeWorkspaceLayout, normalizeWorkspaceGraphFocus, insertLeafAtEdge, removeLeaf, setActiveTab, setPanel, tabLeafIntoTarget, setRatio, splitLeaf, swapPanels, uid, workspaceDocument, type Dock, type DockEdge, type FloatingWindow, type PanelId, type TaskbarSide, type Workspace, type WorkspaceLayout } from "./dock";
 
 const VIEWABLE: PortType[] = ["tex", "material", "mesh", "object", "fx", "terrain", "world", "scene"];
@@ -44,6 +45,7 @@ interface LabState {
   // graph
   addNode: (type: string, x: number, y: number) => string;
   moveNode: (id: string, x: number, y: number) => void;
+  moveNodes: (positions: Record<string, { x: number; y: number }>, key?: string) => void;
   removeNodes: (ids: string[]) => void;
   toggleNodeSelection: (id: string) => void;
   createGroupFromNodes: (ids: string[], name: string) => string | null;
@@ -61,6 +63,15 @@ interface LabState {
   deleteGraph: (graphId: string) => void;
   setEntryGraph: (graphId: string) => void;
   select: (id: string | null) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  undo: () => void;
+  redo: () => void;
+  selectAll: () => void;
+  setSelection: (ids: string[]) => void;
+  copyNodes: (ids?: string[]) => number;
+  pasteNodes: (at?: { x: number; y: number }) => string[];
+  duplicateNodes: (ids?: string[]) => string[];
   // projects
   saveProject: (name?: string) => Promise<void>;
   openProject: (id: string) => Promise<void>;
@@ -111,6 +122,9 @@ const LS = {
   },
 };
 
+const history = createHistory<Graph>(100);
+let clipboard: { nodes: GNode[]; edges: GEdge[]; external: GEdge[]; keepInputs: boolean; pastes: number } | null = null;
+
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let wsTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -141,8 +155,10 @@ export const useLab = create<LabState>((set, get) => {
     }, 1500);
   };
 
-  const commit = (graph: Graph, evaluateNow = true, persist = true) => {
+  const commit = (graph: Graph, evaluateNow = true, persist = true, opts: { key?: string; history?: boolean } = {}) => {
     const s = get();
+    const ctx = `${s.projectId}|${s.graphId}|${s.groupPath.join("/")}`;
+    if (opts.history !== false) history.record(s.graph, graph, ctx, opts.key);
     const current = s.projectDocument;
     const editingGroupId = s.groupPath[s.groupPath.length - 1];
     const projectDocument = editingGroupId
@@ -153,7 +169,7 @@ export const useLab = create<LabState>((set, get) => {
             ? current.graphs.map((item) => item.id === s.graphId ? { ...item, graph } : item)
             : [...current.graphs, { id: s.graphId, graph }],
         };
-    set({ graph, projectDocument });
+    set({ graph, projectDocument, canUndo: history.canUndo, canRedo: history.canRedo });
     if (evaluateNow) scheduleEvaluate(graph, 70, get().projectDocument.groups);
     if (persist) {
       LS.set("lab.graph", graph); // legacy recovery path
@@ -191,10 +207,20 @@ export const useLab = create<LabState>((set, get) => {
   };
   const touchDock = (dock: Dock) => touchLayout({ dock });
 
+  const reconcileSelection = () => {
+    const s = get();
+    const ids = new Set(s.graph.nodes.map((n) => n.id));
+    const selectedNodes = s.selectedNodes.filter((id) => ids.has(id));
+    const selected = selectedNodes.at(-1) ?? null;
+    set({ selected, selectedNodes, ...targetsFor(s.graph, selected, { v: s.viewTarget, i: s.imageTarget }, s.projectDocument.groups) });
+  };
+
   const initialWs = builtinWorkspaces();
 
   return {
     graph: starterGraph(),
+    canUndo: false,
+    canRedo: false,
     graphId: "main",
     groupPath: [],
     projectDocument: createProject(starterGraph()),
@@ -295,7 +321,12 @@ export const useLab = create<LabState>((set, get) => {
 
     moveNode: (id, x, y) => {
       const g = get().graph;
-      commit({ ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) }, false);
+      commit({ ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) }, false, true, { key: `move:${id}` });
+    },
+
+    moveNodes: (positions, key = "move:multi") => {
+      const g = get().graph;
+      commit({ ...g, nodes: g.nodes.map((n) => (positions[n.id] ? { ...n, ...positions[n.id] } : n)) }, false, true, { key });
     },
 
     removeNodes: (ids) => {
@@ -464,7 +495,7 @@ export const useLab = create<LabState>((set, get) => {
           if (def?.onParam) params = def.onParam(params, key, value);
           return { ...n, params };
         }),
-      });
+      }, true, true, { key: `param:${id}:${key}` });
     },
 
     setRes: (res) => {
@@ -579,6 +610,111 @@ export const useLab = create<LabState>((set, get) => {
       set({ projectDocument });
       LS.set("lab.projectDocument", projectDocument);
       scheduleProjectSave();
+    },
+
+    undo: () => {
+      const s = get();
+      const ctx = `${s.projectId}|${s.graphId}|${s.groupPath.join("/")}`;
+      const prev = history.undo(s.graph, ctx);
+      if (!prev) {
+        set({ canUndo: history.canUndo, canRedo: history.canRedo });
+        return;
+      }
+      commit(prev, true, true, { history: false });
+      reconcileSelection();
+      get().say("undo");
+    },
+
+    redo: () => {
+      const s = get();
+      const ctx = `${s.projectId}|${s.graphId}|${s.groupPath.join("/")}`;
+      const next = history.redo(s.graph, ctx);
+      if (!next) {
+        set({ canUndo: history.canUndo, canRedo: history.canRedo });
+        return;
+      }
+      commit(next, true, true, { history: false });
+      reconcileSelection();
+      get().say("redo");
+    },
+
+    selectAll: () => {
+      const s = get();
+      const selectedNodes = s.graph.nodes.map((n) => n.id);
+      const selected = selectedNodes.at(-1) ?? null;
+      set({ selected, selectedNodes, ...targetsFor(s.graph, selected, { v: s.viewTarget, i: s.imageTarget }, s.projectDocument.groups) });
+    },
+
+    copyNodes: (ids) => {
+      const s = get();
+      const pick = new Set(ids ?? (s.selectedNodes.length ? s.selectedNodes : s.selected ? [s.selected] : []));
+      const nodes = s.graph.nodes.filter((n) => pick.has(n.id));
+      if (!nodes.length) return 0;
+      clipboard = {
+        nodes: structuredClone(nodes),
+        edges: structuredClone(s.graph.edges.filter((e) => pick.has(e.from) && pick.has(e.to))),
+        external: structuredClone(s.graph.edges.filter((e) => pick.has(e.to) && !pick.has(e.from))),
+        keepInputs: false,
+        pastes: 0,
+      };
+      get().say(`copied ${nodes.length} node${nodes.length === 1 ? "" : "s"}`);
+      return nodes.length;
+    },
+
+    pasteNodes: (at) => {
+      if (!clipboard || !clipboard.nodes.length) {
+        get().say("clipboard is empty");
+        return [];
+      }
+      const g = get().graph;
+      const taken = new Set(g.nodes.map((n) => n.id));
+      const remap = new Map<string, string>();
+      for (const n of clipboard.nodes) {
+        let id = `${n.type.split(".")[1] ?? "n"}${uid().slice(0, 3)}`;
+        while (taken.has(id)) id += "x";
+        taken.add(id);
+        remap.set(n.id, id);
+      }
+      clipboard.pastes += 1;
+      const minX = Math.min(...clipboard.nodes.map((n) => n.x));
+      const minY = Math.min(...clipboard.nodes.map((n) => n.y));
+      const off = clipboard.pastes * 28;
+      const dx = at ? Math.round(at.x - minX) + off - 28 : off;
+      const dy = at ? Math.round(at.y - minY) + off - 28 : off;
+      const nodes: GNode[] = clipboard.nodes.map((n) => ({ ...structuredClone(n), id: remap.get(n.id)!, x: n.x + dx, y: n.y + dy }));
+      const edges: GEdge[] = clipboard.edges.map((e) => ({ ...e, id: `e${uid()}`, from: remap.get(e.from)!, to: remap.get(e.to)! }));
+      if (clipboard.keepInputs) {
+        // duplicates stay wired to the same upstream nodes so they remain functional
+        for (const e of clipboard.external) {
+          if (taken.has(e.from) && g.nodes.some((n) => n.id === e.from)) edges.push({ ...e, id: `e${uid()}`, to: remap.get(e.to)! });
+        }
+      }
+      commit({ ...g, nodes: [...g.nodes, ...nodes], edges: [...g.edges, ...edges] });
+      const ids = nodes.map((n) => n.id);
+      const selected = ids.at(-1) ?? null;
+      const s = get();
+      set({ selected, selectedNodes: ids, ...targetsFor(s.graph, selected, { v: s.viewTarget, i: s.imageTarget }, s.projectDocument.groups) });
+      return ids;
+    },
+
+    duplicateNodes: (ids) => {
+      if (!get().copyNodes(ids)) return [];
+      if (clipboard) {
+        clipboard.pastes = 0;
+        clipboard.keepInputs = true;
+      }
+      const out = get().pasteNodes();
+      if (clipboard) clipboard.keepInputs = false;
+      get().say(`duplicated ${out.length} node${out.length === 1 ? "" : "s"}`);
+      return out;
+    },
+
+    setSelection: (ids) => {
+      const s = get();
+      const valid = new Set(s.graph.nodes.map((n) => n.id));
+      const selectedNodes = ids.filter((id) => valid.has(id));
+      const selected = selectedNodes.at(-1) ?? null;
+      set({ selected, selectedNodes, ...targetsFor(s.graph, selected, { v: s.viewTarget, i: s.imageTarget }, s.projectDocument.groups) });
     },
 
     select: (id) => {

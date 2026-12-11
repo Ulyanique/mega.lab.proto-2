@@ -70,7 +70,8 @@ export default function InspectorPanel() {
   const selected = useLab((s) => s.selected);
   const groups = useLab((s) => s.projectDocument.groups);
   const groupPath = useLab((s) => s.groupPath);
-  const { setParam, removeNodes, setRes, renameGraph, openGroup, closeGroup } = useLab.getState();
+  const { setParam, removeNodes, duplicateNodes, setRes, renameGraph, openGroup, closeGroup } = useLab.getState();
+  const selectedCount = useLab((s) => s.selectedNodes.length);
   const res = useResult();
   const node = graph.nodes.find((n) => n.id === selected);
   const def = node && resolveNodeDefinition(node.type, groups);
@@ -105,7 +106,7 @@ export default function InspectorPanel() {
           </div>
         </div>
         <div className="dim" style={{ marginTop: 10 }}>
-          select a node to edit its parameters
+          select a node to edit its parameters · modified parameters are brighter, double-click a label to reset
         </div>
       </div>
     );
@@ -126,7 +127,11 @@ export default function InspectorPanel() {
         ))}
         <span className="grow" />
         {groupIdFromNodeType(node.type) && <button className="btn sm" onClick={() => openGroup(groupIdFromNodeType(node.type)!)}>edit group</button>}
-        <button className="btn sm" onClick={() => removeNodes([node.id])}>
+        {selectedCount > 1 && <span className="dim">+{selectedCount - 1} selected</span>}
+        <button className="btn sm" onClick={() => duplicateNodes([node.id])} title="Duplicate (Ctrl+D)">
+          duplicate
+        </button>
+        <button className="btn sm danger" onClick={() => removeNodes([node.id])} title="Delete (Del)">
           delete
         </button>
       </div>
@@ -136,7 +141,9 @@ export default function InspectorPanel() {
           .filter((p) => !p.hidden && (!p.showIf || p.showIf(node.params)))
           .map((p) => (
             <div className="row" key={p.id}>
-              <span className="lbl">{p.label}</span>
+              <span className="lbl" title={`${p.id}${p.def !== undefined ? ` · default ${String(p.def)}` : ""}${(node.params[p.id] ?? p.def) !== p.def ? " — double-click to reset" : ""}`} onDoubleClick={() => (node.params[p.id] ?? p.def) !== p.def && setParam(node.id, p.id, p.def)} style={(node.params[p.id] ?? p.def) !== p.def ? { color: "var(--fg)" } : undefined}>
+                {p.label}
+              </span>
               <Field def={p} value={node.params[p.id] ?? p.def} onChange={(v) => setParam(node.id, p.id, v)} />
             </div>
           ))}

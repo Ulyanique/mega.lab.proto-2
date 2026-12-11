@@ -42,8 +42,22 @@ function useUpstream(): Upstream {
   return u;
 }
 
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform);
+const MOD = isMac ? "⌘" : "Ctrl";
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
 export default function Shell() {
   const { workspaces, workspaceId, setWorkspace, hydrate, toast, setPalette, palette, density } = useLab();
+  const projectName = useLab((st) => st.projectDocument.name);
+  const graphName = useLab((st) => st.graph.name);
+  const groupDepth = useLab((st) => st.groupPath.length);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const res = useResult();
   const up = useUpstream();
@@ -54,7 +68,16 @@ export default function Shell() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable || !!el.closest(".ne"));
+      if ((e.metaKey || e.ctrlKey) && !typing && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) useLab.getState().redo();
+        else useLab.getState().undo();
+      } else if ((e.metaKey || e.ctrlKey) && !typing && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        useLab.getState().redo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key === ",") {
         e.preventDefault();
         setSettingsOpen((open) => !open);
         setPalette(false);
@@ -83,18 +106,26 @@ export default function Shell() {
           </button>
         ))}
         <span className="grow" />
+        <span className="stat ctx" title={`project · graph${groupDepth ? " · inside a group" : ""}`}>
+          {projectName !== graphName && (<>{projectName} <span className="sl">/</span> </>)}<b>{graphName}</b>
+          {groupDepth > 0 && <span className="sl"> / group</span>}
+        </span>
         <span className="stat" title="last graph evaluation">
-          <b>{res.ms.toFixed(0)}ms</b>
+          <b>{res.ms.toFixed(0)} ms</b>
           {errs > 0 && <span className="bad"> · {errs} err</span>}
         </span>
-        <button className={`stat live`} style={{ background: "none", border: 0, cursor: "pointer", font: "inherit" }} title={up.error ? `last sync failed: ${up.message} (showing the last known registry)` : "upstream changes since you last looked — open Hub"} onClick={() => setWorkspace("hub")}>
-          {up.error ? <b style={{ color: "var(--bad)" }}>● sync failed</b> : up.unseen > 0 ? <b>● {up.unseen} new upstream</b> : <b style={{ color: "var(--dim)" }}>○ upstream</b>}
+        <button
+          className="stat statbtn"
+          title={up.error ? `last sync failed: ${up.message || "no response"} — showing the last known registry` : up.unseen > 0 ? "upstream changes since you last looked — open Hub" : "repositories are up to date — open Hub"}
+          onClick={() => setWorkspace("hub")}
+        >
+          {up.error ? <b className="warn">● sync issue</b> : up.unseen > 0 ? <b className="acc">● {up.unseen} new upstream</b> : <b>○ upstream</b>}
         </button>
-        <button className="kbd settings-toggle" aria-label="Environment settings" onClick={() => { setPalette(false); setSettingsOpen(true); }} title="Environment settings (⌘,)" aria-haspopup="dialog">
-          ⚙
+        <button className="kbd icon" aria-label="Environment settings" onClick={() => { setPalette(false); setSettingsOpen(true); }} title={`Environment settings (${MOD}+,)`} aria-haspopup="dialog">
+          <Icon d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7M10.5 3v3M5.5 10v3" />
         </button>
-        <button className="kbd" onClick={() => setPalette(true)} title="command palette">
-          ⌘K
+        <button className="kbd" onClick={() => setPalette(true)} title={`Command palette (${MOD}+K)`} aria-label="Command palette">
+          {MOD} K
         </button>
       </div>
       <div className="work">
