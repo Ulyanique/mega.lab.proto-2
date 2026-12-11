@@ -9,8 +9,11 @@ first-person infinite world. Strict, minimal UI: nothing but panels; everything 
 
 ```bash
 npm install
-npm run build && npm start     # needs DATABASE_URL (Postgres) — tables are created automatically
+npm run dev                     # the editor runs offline; registry and cloud saves need Postgres
+npm run build && npm start      # set DATABASE_URL for the full application
 ```
+
+Set `DATABASE_URL` to a PostgreSQL connection string to enable the repository registry and server-side project/workspace saves. The editor itself falls back to local storage when the database is not configured. `/api/health` reports database readiness.
 
 Environment (all optional):
 
@@ -40,7 +43,7 @@ ROADMAP.md      everything not done yet
 * Only changed / never-scanned repos are deep-scanned through `raw.githubusercontent.com`
   (`lab.contract.json`, `package.json`, `Cargo.toml`, `README.md`) — no API quota used.
 * Results: change feed, stack tags, capability slots, family lineage (`x.proto-1…n`), score, champion per capability, pins.
-* Runs on boot (+8 s), every `LAB_SYNC_INTERVAL_MIN`, on demand (`⌘K → Sources: check upstream now`) or from cron.
+* Runs on boot (+8 s), every `LAB_SYNC_INTERVAL_MIN`, on demand (`⌘K → Sources: check upstream now`) or from cron. When `CRON_SECRET` is configured, cron calls must use `Authorization: Bearer <secret>`; UI-triggered syncs are accepted only as same-origin requests (the UI marker alone is not authorization).
 * A bundled snapshot seeds the registry, so the lab works offline. Without `GITHUB_TOKEN` GitHub allows 60 API requests/hour per IP — a sync costs 1–2, so it is enough, but a failed run is shown in the top bar (and retried on the next interval).
 
 ### Using it

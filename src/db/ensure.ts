@@ -1,4 +1,4 @@
-import { pool } from "./index";
+import { assertDatabaseConfigured, pool } from "./index";
 
 /**
  * Idempotent DDL so that the app also boots on a completely fresh database
@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS saved_docs (
 const g = globalThis as typeof globalThis & { __labEnsured?: Promise<void> };
 
 export function ensureSchema(): Promise<void> {
+  assertDatabaseConfigured();
   if (!g.__labEnsured) {
     g.__labEnsured = pool.query(DDL).then(() => undefined);
     g.__labEnsured.catch(() => {
