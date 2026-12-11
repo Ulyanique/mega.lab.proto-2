@@ -217,6 +217,17 @@ textarea {
   touch-action: none;
   cursor: grab;
 }
+.floating-drag-handle {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+  flex: none;
+  color: var(--dim);
+  cursor: grab;
+}
+.floating-drag-handle svg { width: 10px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.2; }
+.floating-drag-handle:hover { color: var(--acc); }
 .floating-head b { font-weight: 500; color: var(--fg); }
 .floating-meta { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .floating-body { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
@@ -260,6 +271,25 @@ textarea {
   min-height: 0;
   overflow: hidden;
 }
+.frame { position: relative; }
+.dock-drop-preview {
+  position: absolute;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--acc) 18%, transparent);
+  border: 1px solid var(--acc);
+  color: var(--acc);
+  font-size: 11px;
+  text-shadow: 0 1px 3px #000;
+}
+.dock-drop-preview.preview-left, .dock-drop-preview.preview-right { top: 0; bottom: 0; width: 26%; }
+.dock-drop-preview.preview-left { left: 0; }
+.dock-drop-preview.preview-right { right: 0; }
+.dock-drop-preview.preview-top, .dock-drop-preview.preview-bottom { left: 0; right: 0; height: 26%; }
+.dock-drop-preview.preview-top { top: 0; }
+.dock-drop-preview.preview-bottom { bottom: 0; }
 .head {
   height: 22px;
   flex: none;

@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
 import { useLab } from "@/store/lab";
-import { PANELS, findLeaf, leaves, type Dock, type FloatingWindow, type PanelId, type TaskbarSide } from "@/store/dock";
+import { PANELS, findLeaf, leaves, type Dock, type DockEdge, type FloatingWindow, type PanelId, type TaskbarSide } from "@/store/dock";
 import NodesPanel from "./panels/NodesPanel";
 import ViewportPanel from "./panels/ViewportPanel";
 import ImagePanel from "./panels/ImagePanel";
@@ -28,27 +28,71 @@ function Panel({ id }: { id: PanelId }): ReactNode {
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 12 12"><path d={d} /></svg>;
 
+const PANEL_DRAG_TYPE = "application/x-lab-panel";
+
+interface PanelDragPayload {
+  kind: "dock" | "floating";
+  id: string;
+}
+
+function parsePanelDrag(value: string): PanelDragPayload | null {
+  try {
+    const payload = JSON.parse(value) as Partial<PanelDragPayload>;
+    return (payload.kind === "dock" || payload.kind === "floating") && typeof payload.id === "string" ? payload as PanelDragPayload : null;
+  } catch {
+    return null;
+  }
+}
+
 function Frame({ leaf, maximised }: { leaf: Extract<Dock, { t: "leaf" }>; maximised?: boolean }) {
-  const { split, close, changePanel, swap, maximise, floatPanel } = useLab.getState();
+  const { split, close, changePanel, maximise, floatPanel, dockLeafAt, dockFloatingAt } = useLab.getState();
+  const [dropEdge, setDropEdge] = useState<DockEdge | null>(null);
   const meta = PANELS.find((p) => p.id === leaf.panel)?.hint ?? "";
+  const edgeAt = (event: React.DragEvent<HTMLDivElement>): DockEdge | null => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width;
+    const y = (event.clientY - bounds.top) / bounds.height;
+    const distances: [DockEdge, number][] = [["left", x], ["right", 1 - x], ["top", y], ["bottom", 1 - y]];
+    const [edge, distance] = distances.reduce((closest, candidate) => candidate[1] < closest[1] ? candidate : closest);
+    return distance <= 0.26 ? edge : null;
+  };
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return;
+    const edge = edgeAt(event);
+    if (edge) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+    }
+    setDropEdge((current) => current === edge ? current : edge);
+  };
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    const payload = parsePanelDrag(event.dataTransfer.getData(PANEL_DRAG_TYPE));
+    const edge = edgeAt(event);
+    if (!payload || !edge) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (payload.kind === "dock") dockLeafAt(payload.id, leaf.id, edge);
+    else dockFloatingAt(payload.id, leaf.id, edge);
+    setDropEdge(null);
+  };
+  const leaveFrame = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropEdge(null);
+  };
+  const edgeLabel = dropEdge === "left" ? "Dock left" : dropEdge === "right" ? "Dock right" : dropEdge === "top" ? "Dock above" : dropEdge === "bottom" ? "Dock below" : "";
   return (
-    <div className="frame" onPointerDownCapture={() => (focus.leaf = leaf.id)}>
+    <div className={`frame ${dropEdge ? `drop-target drop-${dropEdge}` : ""}`} onPointerDownCapture={() => (focus.leaf = leaf.id)} onDragOver={handleDragOver} onDragLeave={leaveFrame} onDrop={handleDrop}>
       <div
         className="head"
         draggable
-        onDragStart={(e) => {
-          e.dataTransfer.setData("text/lab-leaf", leaf.id);
-          e.dataTransfer.effectAllowed = "move";
+        onDragStart={(event) => {
+          event.dataTransfer.setData(PANEL_DRAG_TYPE, JSON.stringify({ kind: "dock", id: leaf.id } satisfies PanelDragPayload));
+          event.dataTransfer.effectAllowed = "move";
         }}
-        onDragOver={(e) => e.dataTransfer.types.includes("text/lab-leaf") && e.preventDefault()}
-        onDrop={(e) => {
-          const src = e.dataTransfer.getData("text/lab-leaf");
-          if (src && src !== leaf.id) swap(src, leaf.id);
-        }}
+        onDragEnd={() => setDropEdge(null)}
         onDoubleClick={() => maximise(maximised ? null : leaf.id)}
       >
-        <select value={leaf.panel} onChange={(e) => changePanel(leaf.id, e.target.value as PanelId)} aria-label="panel type">
-          {PANELS.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+        <select value={leaf.panel} onChange={(event) => changePanel(leaf.id, event.target.value as PanelId)} aria-label="panel type">
+          {PANELS.map((panel) => <option key={panel.id} value={panel.id}>{panel.title}</option>)}
         </select>
         <span className="meta">{meta}</span>
         <span className="grow" />
@@ -63,6 +107,7 @@ function Frame({ leaf, maximised }: { leaf: Extract<Dock, { t: "leaf" }>; maximi
         </div>
       </div>
       <div className="body"><Panel id={leaf.panel} /></div>
+      {dropEdge && <div className={`dock-drop-preview preview-${dropEdge}`} aria-hidden="true"><span>{edgeLabel}</span></div>}
     </div>
   );
 }
@@ -153,9 +198,13 @@ function FloatingFrame({ window: win }: { window: FloatingWindow }) {
       onPointerCancel={endDrag}
     >
       <div className="floating-head" onPointerDown={(event) => {
-        if ((event.target as HTMLElement).closest("button")) return;
+        if ((event.target as HTMLElement).closest("button, .floating-drag-handle")) return;
         beginDrag(event, "move");
       }} onDoubleClick={() => maximizeFloating(win.id)}>
+        <span className="floating-drag-handle" draggable title="Drag onto a dock panel edge" onDragStart={(event) => {
+          event.dataTransfer.setData(PANEL_DRAG_TYPE, JSON.stringify({ kind: "floating", id: win.id } satisfies PanelDragPayload));
+          event.dataTransfer.effectAllowed = "move";
+        }}><Icon d="M3 2h6M3 5h6M3 8h6M3 11h6" /></span>
         <b>{panel?.title ?? win.panel}</b><span className="floating-meta">{panel?.hint}</span><span className="grow" />
         <button className="ib" title="dock back into workspace" onClick={() => dockFloating(win.id)}><Icon d="M2 2h8v8H2zM2 5h8" /></button>
         <button className="ib" title="minimize to taskbar" onClick={() => minimizeFloating(win.id)}><Icon d="M2 8.5h8" /></button>

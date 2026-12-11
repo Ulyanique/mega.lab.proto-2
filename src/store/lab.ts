@@ -7,7 +7,7 @@ import { groupIdFromNodeType, groupNodeType, resolveNodeDefinition } from "@/ker
 import { evaluate, scheduleEvaluate } from "@/kernel/runtime";
 import { starterGraph } from "@/kernel/defaultGraph";
 import { createProject, entryGraph, migrateProject, type GroupDefinition, type ProjectDocument } from "@/kernel/project";
-import { PANELS, builtinWorkspaces, emptyDock, findLeaf, leaves, migrateDefaultWorldDock, normalizeWorkspaceLayout, removeLeaf, setPanel, setRatio, splitLeaf, swapPanels, uid, workspaceDocument, type Dock, type FloatingWindow, type PanelId, type TaskbarSide, type Workspace, type WorkspaceLayout } from "./dock";
+import { PANELS, builtinWorkspaces, emptyDock, findLeaf, leaves, migrateDefaultWorldDock, normalizeWorkspaceLayout, insertLeafAtEdge, removeLeaf, setPanel, setRatio, splitLeaf, swapPanels, uid, workspaceDocument, type Dock, type DockEdge, type FloatingWindow, type PanelId, type TaskbarSide, type Workspace, type WorkspaceLayout } from "./dock";
 
 const VIEWABLE: PortType[] = ["tex", "material", "mesh", "object", "fx", "terrain", "world", "scene"];
 const IMAGE: PortType[] = ["tex", "material"];
@@ -81,6 +81,8 @@ interface LabState {
   focusFloating: (id: string) => void;
   setFloatingRect: (id: string, rect: Pick<FloatingWindow, "x" | "y" | "width" | "height">) => void;
   dockFloating: (id: string) => void;
+  dockLeafAt: (sourceId: string, targetId: string, edge: DockEdge) => void;
+  dockFloatingAt: (windowId: string, targetId: string, edge: DockEdge) => void;
   openPanel: (panel: PanelId) => void;
   setTaskbarSide: (side: TaskbarSide) => void;
   setPalette: (v: boolean) => void;
@@ -657,6 +659,27 @@ export const useLab = create<LabState>((set, get) => {
       const docked = leaves(s.dock);
       const dock = docked.length ? splitLeaf(s.dock, docked[docked.length - 1].id, "h", window.panel) : { t: "leaf" as const, id: window.id, panel: window.panel };
       touchLayout({ dock, floating: s.floating.filter((item) => item.id !== id) });
+    },
+
+    dockLeafAt: (sourceId, targetId, edge) => {
+      const s = get();
+      if (sourceId === targetId) return;
+      const source = findLeaf(s.dock, sourceId);
+      if (!source || !findLeaf(s.dock, targetId)) return;
+      const withoutSource = removeLeaf(s.dock, sourceId);
+      const dock = insertLeafAtEdge(withoutSource, targetId, source.panel, source.id, edge);
+      if (dock !== withoutSource) {
+        set({ maxLeaf: null });
+        touchDock(dock);
+      }
+    },
+
+    dockFloatingAt: (windowId, targetId, edge) => {
+      const s = get();
+      const window = s.floating.find((item) => item.id === windowId);
+      if (!window || !findLeaf(s.dock, targetId)) return;
+      const dock = insertLeafAtEdge(s.dock, targetId, window.panel, window.id, edge);
+      if (dock !== s.dock) touchLayout({ dock, floating: s.floating.filter((item) => item.id !== windowId) });
     },
 
     openPanel: (panel) => {

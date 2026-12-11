@@ -81,4 +81,16 @@ test("panels can float, minimize to the taskbar, restore, and redock", () => {
   assert.equal(useLab.getState().dock.t, "empty");
   useLab.getState().openPanel("nodes");
   assert.equal(leaves(useLab.getState().dock)[0]?.panel, "nodes");
+  const nodeLeaf = leaves(useLab.getState().dock)[0];
+  useLab.getState().split(nodeLeaf.id, "h", "game");
+  const [source, target] = leaves(useLab.getState().dock);
+  useLab.getState().dockLeafAt(source.id, target.id, "left");
+  assert.equal(leaves(useLab.getState().dock).length, 2);
+  const floatingSource = leaves(useLab.getState().dock).find((item) => item.panel === "nodes")!;
+  useLab.getState().floatPanel(floatingSource.id);
+  const floatingWindow = useLab.getState().floating.at(-1)!;
+  const dockTarget = leaves(useLab.getState().dock)[0];
+  useLab.getState().dockFloatingAt(floatingWindow.id, dockTarget.id, "top");
+  assert.equal(useLab.getState().floating.some((item) => item.id === floatingWindow.id), false);
+  assert.equal(leaves(useLab.getState().dock).length, 2);
 });

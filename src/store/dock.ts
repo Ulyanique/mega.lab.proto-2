@@ -17,6 +17,7 @@ export type Dock =
   | { t: "split"; id: string; dir: "h" | "v"; ratio: number; a: Dock; b: Dock };
 
 export type TaskbarSide = "top" | "right" | "bottom" | "left";
+export type DockEdge = "left" | "right" | "top" | "bottom";
 export interface FloatingWindow {
   id: string;
   panel: PanelId;
@@ -78,6 +79,23 @@ export function removeLeaf(d: Dock, id: string): Dock {
   if (a.t === "empty") return b;
   if (b.t === "empty") return a;
   return { ...d, a, b };
+}
+
+export function insertLeafAtEdge(d: Dock, targetId: string, panel: PanelId, id: string, edge: DockEdge): Dock {
+  if (d.t === "empty") return d;
+  if (d.t === "leaf") {
+    if (d.id !== targetId) return d;
+    const inserted: Dock = { t: "leaf", id, panel };
+    const horizontal = edge === "left" || edge === "right";
+    const before = edge === "left" || edge === "top";
+    return horizontal
+      ? split("h", 0.5, before ? inserted : d, before ? d : inserted)
+      : split("v", 0.5, before ? inserted : d, before ? d : inserted);
+  }
+  const a = insertLeafAtEdge(d.a, targetId, panel, id, edge);
+  if (a !== d.a) return { ...d, a };
+  const b = insertLeafAtEdge(d.b, targetId, panel, id, edge);
+  return b !== d.b ? { ...d, b } : d;
 }
 
 export function setPanel(d: Dock, id: string, panel: PanelId): Dock {
