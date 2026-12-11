@@ -11,11 +11,38 @@ export const PANELS: { id: PanelId; title: string; hint: string }[] = [
   { id: "embed", title: "Embed", hint: "run a repo demo inside the lab" },
 ];
 
-export type Dock = { t: "leaf"; id: string; panel: PanelId } | { t: "split"; id: string; dir: "h" | "v"; ratio: number; a: Dock; b: Dock };
+export type Dock =
+  | { t: "leaf"; id: string; panel: PanelId }
+  | { t: "empty"; id: string }
+  | { t: "split"; id: string; dir: "h" | "v"; ratio: number; a: Dock; b: Dock };
+
+export type TaskbarSide = "top" | "right" | "bottom" | "left";
+export interface FloatingWindow {
+  id: string;
+  panel: PanelId;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  z: number;
+  minimized: boolean;
+  maximized: boolean;
+}
+export interface WorkspaceLayout {
+  dock: Dock;
+  floating: FloatingWindow[];
+  taskbarSide: TaskbarSide;
+}
+export interface Workspace extends WorkspaceLayout {
+  id: string;
+  name: string;
+  builtin?: boolean;
+}
 
 export const uid = () => Math.random().toString(36).slice(2, 8);
 
 export const leaf = (panel: PanelId): Dock => ({ t: "leaf", id: uid(), panel });
+export const emptyDock = (): Dock => ({ t: "empty", id: uid() });
 export const split = (dir: "h" | "v", ratio: number, a: Dock, b: Dock): Dock => ({ t: "split", id: uid(), dir, ratio, a, b });
 
 export function mapDock(d: Dock, fn: (d: Dock) => Dock): Dock {
@@ -24,26 +51,33 @@ export function mapDock(d: Dock, fn: (d: Dock) => Dock): Dock {
   return r;
 }
 
-export function findLeaf(d: Dock, id: string): Dock | null {
-  if (d.id === id) return d;
+export function findLeaf(d: Dock, id: string): Extract<Dock, { t: "leaf" }> | null {
+  if (d.t === "leaf") return d.id === id ? d : null;
   if (d.t === "split") return findLeaf(d.a, id) ?? findLeaf(d.b, id);
   return null;
 }
 
-export function leaves(d: Dock): Dock[] {
-  return d.t === "leaf" ? [d] : [...leaves(d.a), ...leaves(d.b)];
+export function leaves(d: Dock): Extract<Dock, { t: "leaf" }>[] {
+  if (d.t === "leaf") return [d];
+  return d.t === "split" ? [...leaves(d.a), ...leaves(d.b)] : [];
 }
 
 export function splitLeaf(d: Dock, id: string, dir: "h" | "v", panel: PanelId): Dock {
+  if (d.t === "empty") return d.id === id ? leaf(panel) : d;
   if (d.t === "leaf") return d.id === id ? split(dir, 0.5, d, leaf(panel)) : d;
   return { ...d, a: splitLeaf(d.a, id, dir, panel), b: splitLeaf(d.b, id, dir, panel) };
 }
 
 export function removeLeaf(d: Dock, id: string): Dock {
-  if (d.t === "leaf") return d;
-  if (d.a.id === id) return d.b;
-  if (d.b.id === id) return d.a;
-  return { ...d, a: removeLeaf(d.a, id), b: removeLeaf(d.b, id) };
+  if (d.t === "empty") return d;
+  if (d.t === "leaf") return d.id === id ? emptyDock() : d;
+  if (d.a.t === "leaf" && d.a.id === id) return d.b;
+  if (d.b.t === "leaf" && d.b.id === id) return d.a;
+  const a = removeLeaf(d.a, id);
+  const b = removeLeaf(d.b, id);
+  if (a.t === "empty") return b;
+  if (b.t === "empty") return a;
+  return { ...d, a, b };
 }
 
 export function setPanel(d: Dock, id: string, panel: PanelId): Dock {
@@ -57,7 +91,7 @@ export function setRatio(d: Dock, id: string, ratio: number): Dock {
 export function swapPanels(d: Dock, a: string, b: string): Dock {
   const la = findLeaf(d, a);
   const lb = findLeaf(d, b);
-  if (!la || !lb || la.t !== "leaf" || lb.t !== "leaf") return d;
+  if (!la || !lb) return d;
   return mapDock(d, (x) => {
     if (x.t === "leaf" && x.id === a) return { ...x, panel: lb.panel };
     if (x.t === "leaf" && x.id === b) return { ...x, panel: la.panel };
@@ -65,11 +99,33 @@ export function swapPanels(d: Dock, a: string, b: string): Dock {
   });
 }
 
-export interface Workspace {
-  id: string;
-  name: string;
-  dock: Dock;
-  builtin?: boolean;
+const SIDES: TaskbarSide[] = ["top", "right", "bottom", "left"];
+const PANEL_IDS = new Set(PANELS.map((panel) => panel.id));
+
+export function isDock(value: unknown): value is Dock {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const node = value as Record<string, unknown>;
+  if (node.t === "empty") return typeof node.id === "string";
+  if (node.t === "leaf") return typeof node.id === "string" && typeof node.panel === "string" && PANEL_IDS.has(node.panel as PanelId);
+  return node.t === "split" && typeof node.id === "string" && (node.dir === "h" || node.dir === "v") && typeof node.ratio === "number" && Number.isFinite(node.ratio) && node.ratio > 0 && node.ratio < 1 && isDock(node.a) && isDock(node.b);
+}
+
+export function normalizeWorkspaceLayout(raw: unknown, fallbackDock: Dock): WorkspaceLayout {
+  if (isDock(raw)) return { dock: raw, floating: [], taskbarSide: "bottom" };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { dock: fallbackDock, floating: [], taskbarSide: "bottom" };
+  const data = raw as Partial<WorkspaceLayout> & { format?: string; version?: number };
+  if (data.format !== "lab.workspace" || data.version !== 1 || !isDock(data.dock)) return { dock: fallbackDock, floating: [], taskbarSide: "bottom" };
+  const floating = Array.isArray(data.floating) ? data.floating.flatMap((item): FloatingWindow[] => {
+    if (!item || typeof item !== "object") return [];
+    const w = item as FloatingWindow;
+    if (typeof w.id !== "string" || !PANEL_IDS.has(w.panel) || ![w.x, w.y, w.width, w.height, w.z].every((v) => Number.isFinite(v))) return [];
+    return [{ id: w.id, panel: w.panel, x: w.x, y: w.y, width: Math.max(240, w.width), height: Math.max(160, w.height), z: w.z, minimized: Boolean(w.minimized), maximized: Boolean(w.maximized) }];
+  }) : [];
+  return { dock: data.dock, floating, taskbarSide: SIDES.includes(data.taskbarSide as TaskbarSide) ? data.taskbarSide! : "bottom" };
+}
+
+export function workspaceDocument(layout: WorkspaceLayout) {
+  return { format: "lab.workspace" as const, version: 1 as const, ...layout };
 }
 
 /** Upgrade only the untouched v1 World layout; preserve user-arranged docks. */
@@ -95,31 +151,32 @@ export function migrateDefaultWorldDock(saved: Dock, currentDefault: Dock): Dock
 }
 
 export function builtinWorkspaces(): Workspace[] {
+  const layout = (dock: Dock): WorkspaceLayout => ({ dock, floating: [], taskbarSide: "bottom" });
   return [
     {
       id: "lab",
       name: "Lab",
       builtin: true,
-      dock: split("h", 0.55, split("v", 0.7, leaf("nodes"), leaf("inspector")), split("v", 0.58, leaf("viewport"), leaf("image"))),
+      ...layout(split("h", 0.55, split("v", 0.7, leaf("nodes"), leaf("inspector")), split("v", 0.58, leaf("viewport"), leaf("image")))),
     },
     {
       id: "world",
       name: "World",
       builtin: true,
-      dock: split("h", 0.58, leaf("game"), split("v", 0.67, leaf("nodes"), leaf("inspector"))),
+      ...layout(split("h", 0.58, leaf("game"), split("v", 0.67, leaf("nodes"), leaf("inspector")))),
     },
-    { id: "play", name: "Play", builtin: true, dock: leaf("game") },
+    { id: "play", name: "Play", builtin: true, ...layout(leaf("game")) },
     {
       id: "textures",
       name: "Textures",
       builtin: true,
-      dock: split("h", 0.5, split("v", 0.74, leaf("nodes"), leaf("inspector")), leaf("image")),
+      ...layout(split("h", 0.5, split("v", 0.74, leaf("nodes"), leaf("inspector")), leaf("image"))),
     },
     {
       id: "hub",
       name: "Hub",
       builtin: true,
-      dock: split("h", 0.6, leaf("sources"), split("v", 0.5, leaf("library"), leaf("embed"))),
+      ...layout(split("h", 0.6, leaf("sources"), split("v", 0.5, leaf("library"), leaf("embed")))),
     },
   ];
 }

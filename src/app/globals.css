@@ -125,8 +125,102 @@ textarea {
 .work {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  background: var(--line);
+  position: relative;
+}
+.dock-shell {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.dock-shell.taskbar-bottom { flex-direction: column; }
+.dock-shell.taskbar-top { flex-direction: column-reverse; }
+.dock-shell.taskbar-left { flex-direction: row; }
+.dock-shell.taskbar-right { flex-direction: row-reverse; }
+.workspace-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   background: var(--line);
 }
+.taskbar {
+  z-index: 80;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  background: var(--panel);
+  border-color: var(--line2);
+  overflow: auto;
+}
+.taskbar-bottom { min-height: 30px; border-top: 1px solid var(--line2); }
+.taskbar-top { min-height: 30px; border-bottom: 1px solid var(--line2); }
+.taskbar-left, .taskbar-right { width: 94px; flex-direction: column; align-items: stretch; border-right: 1px solid var(--line2); }
+.dock-shell.taskbar-right .taskbar-right { border-right: 0; border-left: 1px solid var(--line2); }
+.taskbar-move, .taskbar-item {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--mut);
+  border-radius: 3px;
+  padding: 3px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: left;
+}
+.taskbar-move { color: var(--dim); }
+.taskbar-item:hover, .taskbar-move:hover { background: var(--raise); border-color: var(--line2); color: var(--fg); }
+.taskbar-item.minimized { color: var(--acc); border-color: #d7f35b55; }
+.taskbar-divider { width: 1px; height: 18px; flex: none; background: var(--line2); margin: 0 2px; }
+.taskbar-left .taskbar-divider, .taskbar-right .taskbar-divider { width: 100%; height: 1px; margin: 2px 0; }
+.empty-dock { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: var(--dim); background: var(--panel); }
+.empty-dock b { color: var(--mut); font-weight: 500; }
+.floating-layer { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.floating-window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  min-height: 190px;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  box-shadow: 0 10px 38px #000a;
+  pointer-events: auto;
+}
+.floating-window.maximized { border-radius: 0; }
+.window-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 0 55%, var(--dim) 56% 61%, transparent 62% 70%, var(--dim) 71% 76%, transparent 77%);
+}
+.floating-head {
+  height: 26px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px 0 8px;
+  background: var(--raise);
+  border-bottom: 1px solid var(--line2);
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.floating-head b { font-weight: 500; color: var(--fg); }
+.floating-meta { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.floating-body { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+
 
 /* ---------- dock ---------- */
 .split {

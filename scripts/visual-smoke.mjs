@@ -65,6 +65,23 @@ try {
   await page.getByText("Catalog Part", { exact: true }).first().waitFor({ state: "visible", timeout: 30_000 });
   await page.screenshot({ path: resolve(outputDir, "imported-catalog-part.png"), fullPage: true });
 
+  await page.getByRole("button", { name: "detach as floating window" }).first().click();
+  const floating = page.locator(".floating-window").first();
+  await floating.waitFor({ state: "visible" });
+  await page.screenshot({ path: resolve(outputDir, "floating-panel.png"), fullPage: true });
+  await floating.getByRole("button", { name: "minimize to taskbar" }).click();
+  await page.locator(".taskbar-item.minimized").waitFor({ state: "visible" });
+  await page.locator(".taskbar-item.minimized").click();
+  await floating.waitFor({ state: "visible" });
+  await floating.getByRole("button", { name: "maximize window" }).click();
+  await page.locator(".floating-window.maximized").waitFor({ state: "visible" });
+  await floating.getByRole("button", { name: "restore window" }).click();
+  await floating.getByRole("button", { name: "dock back into workspace" }).click();
+  await floating.waitFor({ state: "detached" });
+  const shell = page.locator(".dock-shell");
+  for (let i = 0; i < 4; i++) await page.locator(".taskbar-move").click();
+  assert.match(await shell.getAttribute("class") ?? "", /taskbar-bottom/);
+
   assert.deepEqual(pageErrors, [], `unexpected browser errors: ${pageErrors.join("; ")}`);
   assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join("; ")}`);
   console.log(`Visual smoke passed at ${baseURL}; screenshots: ${outputDir}`);

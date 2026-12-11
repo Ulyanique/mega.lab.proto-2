@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { builtinWorkspaces, leaf, migrateDefaultWorldDock, split } from "./dock";
+import { builtinWorkspaces, leaf, migrateDefaultWorldDock, normalizeWorkspaceLayout, removeLeaf, split, splitLeaf, workspaceDocument } from "./dock";
 
 test("default World workspace migration opens more room for graph and inspector", () => {
   const saved = split("h", 0.62, leaf("game"), split("v", 0.6, leaf("nodes"), leaf("inspector")));
@@ -23,4 +23,32 @@ test("World layout migration preserves customized ratios and panel arrangements"
 
   const rearranged = split("h", 0.62, leaf("nodes"), split("v", 0.6, leaf("game"), leaf("inspector")));
   assert.equal(migrateDefaultWorldDock(rearranged, defaults), rearranged);
+});
+
+test("empty docks can be refilled after closing or floating the final panel", () => {
+  const only = leaf("nodes");
+  const empty = removeLeaf(only, only.id);
+  assert.equal(empty.t, "empty");
+  const restored = splitLeaf(empty, empty.id, "h", "game");
+  assert.equal(restored.t, "leaf");
+  if (restored.t !== "leaf") throw new Error("expected a panel leaf");
+  assert.equal(restored.panel, "game");
+});
+
+test("workspace layout reads legacy docks and validates persisted floating windows", () => {
+  const dock = leaf("nodes");
+  const legacy = normalizeWorkspaceLayout(dock, leaf("game"));
+  assert.equal(legacy.dock, dock);
+  assert.deepEqual(legacy.floating, []);
+  const saved = workspaceDocument({
+    dock,
+    taskbarSide: "left",
+    floating: [{ id: "win-1", panel: "game", x: 20, y: 30, width: 500, height: 300, z: 3, minimized: true, maximized: false }],
+  });
+  const restored = normalizeWorkspaceLayout(saved, leaf("image"));
+  assert.equal(restored.taskbarSide, "left");
+  assert.equal(restored.floating.length, 1);
+  assert.equal(restored.floating[0].minimized, true);
+  const corrupt = { ...saved, floating: [{ id: "bad", panel: "unknown", x: NaN, y: 0, width: 10, height: 10, z: 0 }] };
+  assert.equal(normalizeWorkspaceLayout(corrupt, dock).floating.length, 0);
 });

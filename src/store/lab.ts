@@ -7,7 +7,7 @@ import { groupIdFromNodeType, groupNodeType, resolveNodeDefinition } from "@/ker
 import { evaluate, scheduleEvaluate } from "@/kernel/runtime";
 import { starterGraph } from "@/kernel/defaultGraph";
 import { createProject, entryGraph, migrateProject, type GroupDefinition, type ProjectDocument } from "@/kernel/project";
-import { PANELS, builtinWorkspaces, migrateDefaultWorldDock, removeLeaf, setPanel, setRatio, splitLeaf, swapPanels, uid, type Dock, type PanelId, type Workspace } from "./dock";
+import { PANELS, builtinWorkspaces, emptyDock, findLeaf, leaves, migrateDefaultWorldDock, normalizeWorkspaceLayout, removeLeaf, setPanel, setRatio, splitLeaf, swapPanels, uid, workspaceDocument, type Dock, type FloatingWindow, type PanelId, type TaskbarSide, type Workspace, type WorkspaceLayout } from "./dock";
 
 const VIEWABLE: PortType[] = ["tex", "material", "mesh", "object", "fx", "terrain", "world", "scene"];
 const IMAGE: PortType[] = ["tex", "material"];
@@ -29,6 +29,8 @@ interface LabState {
   workspaces: Workspace[];
   workspaceId: string;
   dock: Dock;
+  floating: FloatingWindow[];
+  taskbarSide: TaskbarSide;
   maxLeaf: string | null;
   projects: ProjectMeta[];
   projectId: string;
@@ -72,6 +74,15 @@ interface LabState {
   ratio: (splitId: string, r: number) => void;
   swap: (a: string, b: string) => void;
   maximise: (leafId: string | null) => void;
+  floatPanel: (leafId: string) => void;
+  closeFloating: (id: string) => void;
+  minimizeFloating: (id: string) => void;
+  maximizeFloating: (id: string) => void;
+  focusFloating: (id: string) => void;
+  setFloatingRect: (id: string, rect: Pick<FloatingWindow, "x" | "y" | "width" | "height">) => void;
+  dockFloating: (id: string) => void;
+  openPanel: (panel: PanelId) => void;
+  setTaskbarSide: (side: TaskbarSide) => void;
   setPalette: (v: boolean) => void;
 }
 
@@ -144,18 +155,19 @@ export const useLab = create<LabState>((set, get) => {
     }
   };
 
-  const touchDock = (dock: Dock) => {
+  const touchLayout = (patch: Partial<WorkspaceLayout>) => {
     const s = get();
-    set({ dock });
-    const ws = s.workspaces.map((w) => (w.id === s.workspaceId ? { ...w, dock } : w));
-    set({ workspaces: ws });
-    LS.set(`lab.ws.${s.workspaceId}`, dock);
-    const cur = ws.find((w) => w.id === s.workspaceId);
-    if (cur && !cur.builtin) {
+    const layout: WorkspaceLayout = { dock: s.dock, floating: s.floating, taskbarSide: s.taskbarSide, ...patch };
+    const workspaces = s.workspaces.map((workspace) => workspace.id === s.workspaceId ? { ...workspace, ...layout } : workspace);
+    set({ ...layout, workspaces });
+    LS.set(`lab.ws.${s.workspaceId}`, workspaceDocument(layout));
+    const current = workspaces.find((workspace) => workspace.id === s.workspaceId);
+    if (current && !current.builtin) {
       if (wsTimer) clearTimeout(wsTimer);
-      wsTimer = setTimeout(() => void putDoc("workspace", cur.id, cur.name, cur.dock), 1000);
+      wsTimer = setTimeout(() => void putDoc("workspace", current.id, current.name, workspaceDocument(layout)), 1000);
     }
   };
+  const touchDock = (dock: Dock) => touchLayout({ dock });
 
   const initialWs = builtinWorkspaces();
 
@@ -171,6 +183,8 @@ export const useLab = create<LabState>((set, get) => {
     workspaces: initialWs,
     workspaceId: "lab",
     dock: initialWs[0].dock,
+    floating: initialWs[0].floating,
+    taskbarSide: initialWs[0].taskbarSide,
     maxLeaf: null,
     projects: [],
     projectId: "default",
@@ -186,20 +200,20 @@ export const useLab = create<LabState>((set, get) => {
     hydrate: async () => {
       if (get().hydrated) return;
       const layoutVersion = LS.get<number>("lab.ws.layoutVersion", 1);
-      const builtins = builtinWorkspaces().map((w) => {
-        const saved = LS.get<Dock | null>(`lab.ws.${w.id}`, null);
-        let dock = saved ?? w.dock;
-        if (w.id === "world" && saved && layoutVersion < 2) dock = migrateDefaultWorldDock(saved, w.dock);
-        return { ...w, dock };
+      const builtins = builtinWorkspaces().map((workspace) => {
+        const saved = LS.get<unknown>(`lab.ws.${workspace.id}`, null);
+        const layout = normalizeWorkspaceLayout(saved, workspace.dock);
+        if (workspace.id === "world" && saved && layoutVersion < 2) layout.dock = migrateDefaultWorldDock(layout.dock, workspace.dock);
+        return { ...workspace, ...layout };
       });
-      LS.set("lab.ws.layoutVersion", 2);
+      LS.set("lab.ws.layoutVersion", 3);
       let custom: Workspace[] = [];
       let projects: ProjectMeta[] = [];
       let projectDocument: ProjectDocument | null = null;
       const projectId = LS.get<string>("lab.project", "default");
       try {
         const [w, p] = await Promise.all([fetch("/api/store/workspace").then((r) => r.json()), fetch("/api/store/project").then((r) => r.json())]);
-        custom = ((w.items ?? []) as { id: string; name: string; data: Dock }[]).map((x) => ({ id: x.id, name: x.name, dock: x.data }));
+        custom = ((w.items ?? []) as { id: string; name: string; data: unknown }[]).map((item) => ({ id: item.id, name: item.name, ...normalizeWorkspaceLayout(item.data, builtins[0].dock) }));
         const items = (p.items ?? []) as { id: string; name: string; data: unknown }[];
         projects = items.map((x) => ({ id: x.id, name: x.name }));
         const saved = items.find((x) => x.id === projectId);
@@ -235,7 +249,7 @@ export const useLab = create<LabState>((set, get) => {
       const focusedTargets = initialSelection
         ? targetsFor(graph, initialSelection, { v: get().viewTarget, i: get().imageTarget }, projectDocument.groups)
         : {};
-      set({ graph, graphId, groupPath: [], projectDocument, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, selected: initialSelection, selectedNodes: initialSelection ? [initialSelection] : [], ...focusedTargets, hydrated: true });
+      set({ graph, graphId, groupPath: [], projectDocument, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, floating: cur.floating, taskbarSide: cur.taskbarSide, selected: initialSelection, selectedNodes: initialSelection ? [initialSelection] : [], ...focusedTargets, hydrated: true });
       evaluate(graph, projectDocument.groups);
     },
 
@@ -564,16 +578,16 @@ export const useLab = create<LabState>((set, get) => {
       const w = get().workspaces.find((x) => x.id === id);
       if (!w) return;
       LS.set("lab.ws", id);
-      set({ workspaceId: id, dock: w.dock, maxLeaf: null });
+      set({ workspaceId: id, dock: w.dock, floating: w.floating, taskbarSide: w.taskbarSide, maxLeaf: null });
     },
 
     saveWorkspaceAs: async (name) => {
       const s = get();
       const id = `w-${uid()}`;
-      const w: Workspace = { id, name, dock: s.dock };
+      const w: Workspace = { id, name, dock: s.dock, floating: s.floating, taskbarSide: s.taskbarSide };
       set({ workspaces: [...s.workspaces, w], workspaceId: id });
       LS.set("lab.ws", id);
-      await putDoc("workspace", id, name, s.dock);
+      await putDoc("workspace", id, name, workspaceDocument({ dock: w.dock, floating: w.floating, taskbarSide: w.taskbarSide }));
       get().say(`workspace “${name}” saved`);
     },
 
@@ -586,7 +600,7 @@ export const useLab = create<LabState>((set, get) => {
       } catch {
         /* ignore */
       }
-      set({ dock: b.dock, workspaces: s.workspaces.map((w) => (w.id === b.id ? b : w)), maxLeaf: null });
+      set({ dock: b.dock, floating: b.floating, taskbarSide: b.taskbarSide, workspaces: s.workspaces.map((w) => (w.id === b.id ? b : w)), maxLeaf: null });
     },
 
     deleteWorkspace: async (id) => {
@@ -601,15 +615,73 @@ export const useLab = create<LabState>((set, get) => {
 
     split: (leafId, dir, panel) => touchDock(splitLeaf(get().dock, leafId, dir, panel ?? "inspector")),
     close: (leafId) => {
-      const d = get().dock;
-      if (d.t === "leaf") return get().say("last panel cannot be closed");
       set({ maxLeaf: null });
-      touchDock(removeLeaf(d, leafId));
+      touchDock(removeLeaf(get().dock, leafId));
     },
     changePanel: (leafId, panel) => touchDock(setPanel(get().dock, leafId, panel)),
     ratio: (splitId, r) => touchDock(setRatio(get().dock, splitId, r)),
     swap: (a, b) => touchDock(swapPanels(get().dock, a, b)),
     maximise: (leafId) => set({ maxLeaf: leafId }),
+
+    floatPanel: (leafId) => {
+      const s = get();
+      const panel = findLeaf(s.dock, leafId);
+      if (!panel) return;
+      const offset = (s.floating.length % 8) * 26;
+      const floating: FloatingWindow = { id: panel.id, panel: panel.panel, x: 36 + offset, y: 32 + offset, width: 600, height: 430, z: s.floating.reduce((z, w) => Math.max(z, w.z), 0) + 1, minimized: false, maximized: false };
+      touchLayout({ dock: removeLeaf(s.dock, leafId), floating: [...s.floating, floating] });
+      set({ maxLeaf: null });
+    },
+
+    closeFloating: (id) => touchLayout({ floating: get().floating.filter((window) => window.id !== id) }),
+
+    minimizeFloating: (id) => touchLayout({ floating: get().floating.map((window) => window.id === id ? { ...window, minimized: true } : window) }),
+
+    maximizeFloating: (id) => touchLayout({ floating: get().floating.map((window) => window.id === id ? { ...window, maximized: !window.maximized, minimized: false } : window) }),
+
+    focusFloating: (id) => {
+      const s = get();
+      const z = s.floating.reduce((value, window) => Math.max(value, window.z), 0) + 1;
+      touchLayout({ floating: s.floating.map((window) => window.id === id ? { ...window, z, minimized: false } : window) });
+    },
+
+    setFloatingRect: (id, rect) => {
+      const s = get();
+      touchLayout({ floating: s.floating.map((window) => window.id === id ? { ...window, x: Math.max(0, rect.x), y: Math.max(0, rect.y), width: Math.max(280, rect.width), height: Math.max(190, rect.height) } : window) });
+    },
+
+    dockFloating: (id) => {
+      const s = get();
+      const window = s.floating.find((item) => item.id === id);
+      if (!window) return;
+      const docked = leaves(s.dock);
+      const dock = docked.length ? splitLeaf(s.dock, docked[docked.length - 1].id, "h", window.panel) : { t: "leaf" as const, id: window.id, panel: window.panel };
+      touchLayout({ dock, floating: s.floating.filter((item) => item.id !== id) });
+    },
+
+    openPanel: (panel) => {
+      const s = get();
+      const floating = s.floating.find((window) => window.panel === panel);
+      if (floating) {
+        touchLayout({ floating: s.floating.map((window) => window.id === floating.id ? { ...window, minimized: false, z: s.floating.reduce((z, item) => Math.max(z, item.z), 0) + 1 } : window) });
+        return;
+      }
+      const docked = leaves(s.dock).find((item) => item.panel === panel);
+      if (docked) {
+        set({ maxLeaf: docked.id });
+        return;
+      }
+      if (leaves(s.dock).length === 0) {
+        const current = s.dock.t === "empty" ? s.dock : emptyDock();
+        touchDock(splitLeaf(current, current.id, "h", panel));
+        return;
+      }
+      const offset = (s.floating.length % 8) * 26;
+      const window: FloatingWindow = { id: uid(), panel, x: 36 + offset, y: 32 + offset, width: 600, height: 430, z: s.floating.reduce((z, item) => Math.max(z, item.z), 0) + 1, minimized: false, maximized: false };
+      touchLayout({ floating: [...s.floating, window] });
+    },
+
+    setTaskbarSide: (side) => touchLayout({ taskbarSide: side }),
     setPalette: (v) => set({ palette: v }),
   };
 });

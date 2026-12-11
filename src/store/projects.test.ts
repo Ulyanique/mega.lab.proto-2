@@ -3,6 +3,7 @@ import test from "node:test";
 import { useLab } from "./lab";
 import { evaluate } from "../kernel/runtime";
 import { validateProject } from "../kernel/project";
+import { leaves } from "./dock";
 import type { Graph } from "../kernel/types";
 
 const graph: Graph = { name: "One", res: 128, nodes: [], edges: [] };
@@ -59,4 +60,25 @@ test("selected nodes become reusable group nodes with working input and output c
   useLab.getState().closeGroup();
   const updated = useLab.getState().projectDocument.groups.find((item) => item.id === groupId)!;
   assert.equal(updated.graph.nodes[0].params.brightness, 0.15);
+});
+
+test("panels can float, minimize to the taskbar, restore, and redock", () => {
+  const state = useLab.getState();
+  const leavesBefore = leaves(state.dock).length;
+  const panelLeaf = leaves(state.dock)[0];
+  assert.ok(panelLeaf);
+  useLab.getState().floatPanel(panelLeaf.id);
+  const floating = useLab.getState().floating.at(-1)!;
+  assert.equal(floating.panel, panelLeaf.panel);
+  useLab.getState().minimizeFloating(floating.id);
+  assert.equal(useLab.getState().floating.find((window) => window.id === floating.id)?.minimized, true);
+  useLab.getState().focusFloating(floating.id);
+  assert.equal(useLab.getState().floating.find((window) => window.id === floating.id)?.minimized, false);
+  useLab.getState().dockFloating(floating.id);
+  assert.equal(useLab.getState().floating.some((window) => window.id === floating.id), false);
+  assert.equal(leaves(useLab.getState().dock).length, leavesBefore);
+  for (const leaf of leaves(useLab.getState().dock)) useLab.getState().close(leaf.id);
+  assert.equal(useLab.getState().dock.t, "empty");
+  useLab.getState().openPanel("nodes");
+  assert.equal(leaves(useLab.getState().dock)[0]?.panel, "nodes");
 });
