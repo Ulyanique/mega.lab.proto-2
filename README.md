@@ -48,8 +48,9 @@ src/ui          shell, dock, palette, panels (nodes, 3D, image, game, inspector,
 src/lib         repo classifier/scorer, offline snapshot builder, GitHub sync, scheduler
 src/app/api     sources, sync, store (workspaces/projects), remote (raw JSON proxy), health
 public/upstream pinned upstream assets with license and revision provenance
-docs/CONTRACTS.md   the contracts and how a repository joins the lab
-ROADMAP.md      everything not done yet
+docs/CONTRACTS.md   the current contracts and how a repository joins the lab
+docs/ARCHITECTURE.md target design for a universal, repo-pluggable creative runtime
+ROADMAP.md      implementation backlog and current gaps
 ```
 
 ### Upstream tracking

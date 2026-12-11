@@ -40,6 +40,8 @@ and rewards declared contracts in the score.
 }
 ```
 
+This manifest is a **discovery declaration**, not permission to execute repository code. The current Sources flow reads metadata and embeds a demo in an iframe; it does not install arbitrary remote modules. The target installable package manifest, lockfile, sandbox, and conformance lifecycle are specified in [`ARCHITECTURE.md`](./ARCHITECTURE.md). Projects must pin a reviewed revision before running plugin code.
+
 Capability ids in use: `part.iso`, `material.procedural`, `texture.scan`, `fx.particles`, `fx.fire`, `fx.water`,
 `terrain.planet`, `world.procedural`, `render.gi`, `image.paint`, `model.procedural`, `audio.synth`,
 `film.cinematic`, `tool.editor`, `knowledge.graph`, `game.runtime`.

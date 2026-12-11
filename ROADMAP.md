@@ -3,6 +3,15 @@
 Everything that was **not** finished in the first iteration of `labs.hub`, in priority order.
 Status legend: ☐ planned · ◐ partially done (what exists is noted).
 
+## Strategic direction
+
+The target is a modular creative runtime, not a monolithic engine. Repositories become installable modules only after license/provenance review, contract conformance, and revision pinning. Keep discovery (`lab.contract.json`) separate from execution; use domain runtimes for game, rendering, image, geometry and audio. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for boundaries, module lifecycle and migration phases.
+
+Recommended order before adding more domains:
+1. Stabilize serializable contract schemas and conformance tests.
+2. Add project dependency lock/provenance and reusable subgraphs.
+3. Extract a small SDK and isolate CPU modules in workers; then add GPU/game/audio backends by need.
+
 ## 0 · What exists today (v0.1)
 
 - Registry & auto-sync of `github.com/Ulyanique/*` (GitHub API + raw manifests, incremental by fingerprint, change feed, score, families, capability slots, manual pins, `lab.contract.json` detection). Background scheduler + `/api/sync` for cron.
