@@ -11,7 +11,16 @@ interface RemoteItem {
   category: string;
 }
 
-type Tab = "nodes" | "contracts" | "remote";
+interface UpstreamPart {
+  id: string;
+  kind: "part" | "assembly";
+  category: string;
+  name: { ru: string; en: string };
+  designations: string[];
+  description?: string;
+}
+
+type Tab = "nodes" | "contracts" | "parts" | "remote";
 
 export default function LibraryPanel() {
   const [tab, setTab] = useState<Tab>("nodes");
@@ -19,7 +28,9 @@ export default function LibraryPanel() {
   const addNode = useLab((s) => s.addNode);
   const say = useLab((s) => s.say);
   const [remote, setRemote] = useState<RemoteItem[] | null>(null);
+  const [parts, setParts] = useState<UpstreamPart[] | null>(null);
   const [err, setErr] = useState("");
+  const [partsErr, setPartsErr] = useState("");
   const [busy, setBusy] = useState("");
 
   useEffect(() => {
@@ -29,6 +40,14 @@ export default function LibraryPanel() {
       .then((j: RemoteItem[]) => setRemote(j))
       .catch((e: Error) => setErr(e.message));
   }, [tab, remote]);
+
+  useEffect(() => {
+    if (tab !== "parts" || parts) return;
+    fetch("/upstream/parts.lab.proto-4/catalog-index.json")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`catalog ${r.status}`))))
+      .then((items: UpstreamPart[]) => setParts(items))
+      .catch((e: Error) => setPartsErr(e.message));
+  }, [tab, parts]);
 
   const nodes = useMemo(() => {
     const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -50,15 +69,23 @@ export default function LibraryPanel() {
     setBusy("");
   };
 
+  const importPart = (part: UpstreamPart) => {
+    const index = useLab.getState().graph.nodes.length;
+    const id = addNode("part.catalog", 180 + (index % 5) * 28, 120 + Math.floor(index / 5) * 28);
+    useLab.getState().setParam(id, "partId", part.id);
+    say(`added ${part.name.ru} from parts.lab.proto-4`);
+  };
+
   let lastCat = "";
   const cats = remote ? Array.from(new Set(remote.map((r) => r.category))) : [];
+  const partCats = parts ? Array.from(new Set(parts.map((part) => part.category))).sort() : [];
 
   return (
     <div className="scroll">
       <div style={{ display: "flex", gap: 6, padding: "5px 8px", borderBottom: "1px solid var(--line)", alignItems: "center", position: "sticky", top: 0, background: "var(--panel)", zIndex: 3 }}>
-        {(["nodes", "contracts", "remote"] as Tab[]).map((t) => (
+        {(["nodes", "parts", "contracts", "remote"] as Tab[]).map((t) => (
           <button key={t} className={`tag ${tab === t ? "on" : ""}`} style={{ background: "none", cursor: "pointer" }} onClick={() => setTab(t)}>
-            {t}
+            {t === "remote" ? "materials" : t}
           </button>
         ))}
         {tab === "nodes" && <input className="inp" style={{ marginLeft: "auto", width: 140 }} placeholder="filter" value={q} onChange={(e) => setQ(e.target.value)} />}
@@ -84,6 +111,30 @@ export default function LibraryPanel() {
             </div>
           );
         })}
+
+      {tab === "parts" && (
+        <div className="pad">
+          <div className="dim" style={{ marginBottom: 8, lineHeight: 1.6 }}>
+            Pinned MIT catalog from <span style={{ color: "var(--fg)" }}>parts.lab.proto-4</span>. Add any ISO part or assembly as a mesh/1 node; adjust its source parameters in the inspector.
+          </div>
+          {partsErr && <div className="bad">{partsErr}</div>}
+          {!parts && !partsErr && <div className="dim">loading part catalog …</div>}
+          {partCats.map((category) => (
+            <div key={category}>
+              <div className="h2" style={{ paddingLeft: 0 }}>{category}</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {parts!
+                  .filter((part) => part.category === category)
+                  .map((part) => (
+                    <button key={part.id} className="btn sm" onClick={() => importPart(part)} title={`${part.designations.join(" · ")} — ${part.description ?? ""}`}>
+                      {part.name.ru}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {tab === "contracts" && (
         <div className="pad">

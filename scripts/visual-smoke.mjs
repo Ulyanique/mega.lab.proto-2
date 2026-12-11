@@ -46,12 +46,21 @@ try {
   await page.getByText("Bundled repository snapshot", { exact: false }).waitFor({ state: "visible", timeout: 30_000 });
   await page.screenshot({ path: resolve(outputDir, "hub-offline-snapshot.png"), fullPage: true });
 
-  await page.getByRole("button", { name: "remote", exact: true }).click();
+  await page.getByRole("button", { name: "materials", exact: true }).click();
   await page.getByRole("button", { name: "Латунь шлифованная", exact: true }).click();
   await page.getByText(/imported Латунь шлифованная/).waitFor({ state: "visible", timeout: 30_000 });
   await page.getByRole("button", { name: "Lab", exact: true }).click();
   await page.getByText("procmat/1 import", { exact: true }).first().waitFor({ state: "visible" });
   await page.screenshot({ path: resolve(outputDir, "imported-material-node.png"), fullPage: true });
+
+  await page.getByRole("button", { name: "Lab", exact: true }).click();
+  await page.getByLabel("panel type").first().selectOption("library");
+  await page.getByRole("button", { name: "parts", exact: true }).click();
+  await page.getByRole("button", { name: "Болт с шестигранной головкой, резьба до головки", exact: true }).click();
+  await page.getByText(/added Болт с шестигранной головкой.*from parts\.lab\.proto-4/).waitFor({ state: "visible", timeout: 30_000 });
+  await page.getByLabel("panel type").first().selectOption("nodes");
+  await page.getByText("Catalog Part", { exact: true }).first().waitFor({ state: "visible", timeout: 30_000 });
+  await page.screenshot({ path: resolve(outputDir, "imported-catalog-part.png"), fullPage: true });
 
   assert.deepEqual(pageErrors, [], `unexpected browser errors: ${pageErrors.join("; ")}`);
   assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join("; ")}`);

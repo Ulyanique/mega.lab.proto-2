@@ -7,7 +7,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/kernel/noise.test.ts src/kernel/procmat.test.ts src/lib/classify.test.ts src/lib/bundledOverview.test.ts",
+    "test": "tsx --test src/kernel/noise.test.ts src/kernel/procmat.test.ts src/kernel/upstream/parts-lab-4/adapter.test.ts src/lib/classify.test.ts src/lib/bundledOverview.test.ts",
     "test:visual": "node scripts/visual-smoke.mjs"
   },
   "dependencies": {
@@ -19,6 +19,8 @@
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "three": "^0.187.0",
+    "three-bvh-csg": "^0.0.19",
+    "three-mesh-bvh": "^0.10.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

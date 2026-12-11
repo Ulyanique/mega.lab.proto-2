@@ -5,6 +5,8 @@ import { BEARINGS, SIZES, STANDARDS, buildPart } from "./parts";
 import { FX_NAMES, FX_PRESETS } from "./fx";
 import { DEFAULT_TERRAIN } from "./terrain";
 import { procmatToMaterial, type ProcmatDoc } from "./procmat";
+import { buildCatalogPart, PART_IDS } from "./upstream/parts-lab-4/adapter";
+import type { Quality } from "./upstream/parts-lab-4/engine/build";
 import type { FxSpec, MaterialSpec, MeshSpec, NodeDef, ObjectSpec, ParamDef, Params, PortDef, PortType, SceneSpec, TerrainSpec, Tex, Value, WorldSpec } from "./types";
 
 // ---------- helpers ----------
@@ -13,6 +15,7 @@ const I = (id: string, label: string, def: number, min: number, max: number, ext
 const E = (id: string, label: string, options: string[], def?: string, extra: Partial<ParamDef> = {}): ParamDef => ({ id, label, kind: "enum", def: def ?? options[0], options, ...extra });
 const C = (id: string, label: string, def: string): ParamDef => ({ id, label, kind: "color", def });
 const B = (id: string, label: string, def: boolean): ParamDef => ({ id, label, kind: "bool", def });
+const T = (id: string, label: string, def: string): ParamDef => ({ id, label, kind: "text", def });
 const port = (id: string, label: string, type: PortType, multi?: boolean): PortDef => ({ id, label, type, multi });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -467,6 +470,20 @@ export const NODES: NodeDef[] = [
       F("width", "width mm", 12, 2, 60, 1, { showIf: (p) => p.std === "ISO 53" }),
     ],
     run: ({ p }) => ({ out: buildPart(p) }),
+  },
+  {
+    type: "part.catalog",
+    title: "Catalog Part",
+    cat: "Parts",
+    origin: "parts.lab.proto-4",
+    inputs: [],
+    outputs: [port("out", "mesh", "mesh")],
+    params: [
+      E("partId", "catalog part", [...PART_IDS], "iso4017"),
+      T("overrides", "parameter overrides JSON", "{}"),
+      E("quality", "mesh quality", ["draft", "standard", "fine"], "draft"),
+    ],
+    run: ({ p }) => ({ out: buildCatalogPart(s(p, "partId"), s(p, "overrides"), s(p, "quality") as Quality) }),
   },
 
   // ===== objects =====
