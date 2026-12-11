@@ -26,7 +26,9 @@ export default function ViewportPanel() {
         window.setTimeout(() => setRendererError("3D preview unavailable: this browser does not provide the shader precision required by Three.js."), 0);
         return;
       }
-      const engine = new ViewEngine(element, gl);
+      const engine = new ViewEngine(element, gl, (message) => {
+        window.setTimeout(() => setRendererError(`3D preview unavailable: ${message}`), 0);
+      });
       eng.current = engine;
       return () => {
         engine.dispose();

@@ -677,8 +677,8 @@ export class GameEngine {
     this.terrainMat?.dispose();
     [this.pineGeo, this.broadGeo, this.rockGeo, this.logGeo, this.sky.geometry, this.water.geometry].forEach((g) => g.dispose());
     [this.treeMat, this.rockMat, this.logMat, this.steel, this.skyMat, this.water.material as THREE.Material].forEach((m) => m.dispose());
+    // Keep the browser context reusable when React remounts this canvas in dev mode.
     this.renderer.dispose();
-    this.renderer.forceContextLoss();
   }
 }
 
