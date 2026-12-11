@@ -323,7 +323,7 @@ textarea {
 .head .tools {
   display: flex;
   flex: none;
-  opacity: 1;
+  opacity: 0.62;
   transition: opacity 0.12s;
 }
 .frame:hover .head .tools {
