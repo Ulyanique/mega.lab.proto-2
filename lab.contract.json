@@ -1,0 +1,17 @@
+{
+  "schema": "lab.contract/1",
+  "id": "labs.hub",
+  "provides": [
+    { "capability": "game.runtime", "contract": "world/1", "entry": "src/game/engine.ts" },
+    { "capability": "part.iso", "contract": "mesh/1", "entry": "src/kernel/parts.ts" },
+    { "capability": "material.procedural", "contract": "material/1", "entry": "src/kernel/presets.ts" },
+    { "capability": "fx.particles", "contract": "fx/1", "entry": "src/kernel/fx.ts" },
+    { "capability": "world.procedural", "contract": "terrain/1", "entry": "src/kernel/terrain.ts" }
+  ],
+  "consumes": [
+    { "capability": "material.procedural", "contract": "material/1" },
+    { "capability": "part.iso", "contract": "mesh/1" },
+    { "capability": "fx.particles", "contract": "fx/1" }
+  ],
+  "bridge": "lab.bridge/1"
+}

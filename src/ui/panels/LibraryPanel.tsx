@@ -1,0 +1,148 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { useLab } from "@/store/lab";
+import { NODES } from "@/kernel/nodes";
+import { CONTRACT_OF, PORT_COLOR, type PortType } from "@/kernel/types";
+import { CONTRACT_DOCS } from "@/kernel/contracts";
+
+interface RemoteItem {
+  id: string;
+  name: string;
+  category: string;
+}
+
+type Tab = "nodes" | "contracts" | "remote";
+
+export default function LibraryPanel() {
+  const [tab, setTab] = useState<Tab>("nodes");
+  const [q, setQ] = useState("");
+  const addNode = useLab((s) => s.addNode);
+  const say = useLab((s) => s.say);
+  const [remote, setRemote] = useState<RemoteItem[] | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState("");
+
+  useEffect(() => {
+    if (tab !== "remote" || remote) return;
+    fetch("/api/remote?repo=mat.lab.proto-1&path=materials/index.json")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`upstream ${r.status}`))))
+      .then((j: RemoteItem[]) => setRemote(j))
+      .catch((e: Error) => setErr(e.message));
+  }, [tab, remote]);
+
+  const nodes = useMemo(() => {
+    const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return NODES.filter((n) => toks.every((t) => `${n.title} ${n.cat} ${n.origin}`.toLowerCase().includes(t)));
+  }, [q]);
+
+  const importMat = async (it: RemoteItem) => {
+    setBusy(it.id);
+    try {
+      const doc = await fetch(`/api/remote?repo=mat.lab.proto-1&path=materials/${it.id}.json`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`upstream ${r.status}`))));
+      const id = addNode("mat.procmat", 180 + Math.random() * 120, 120 + Math.random() * 160);
+      useLab.getState().setParam(id, "doc", doc);
+      useLab.getState().setParam(id, "label", it.name);
+      say(`imported ${it.name} (procmat/1, approximated)`);
+    } catch (e) {
+      say(`import failed: ${(e as Error).message}`);
+    }
+    setBusy("");
+  };
+
+  let lastCat = "";
+  const cats = remote ? Array.from(new Set(remote.map((r) => r.category))) : [];
+
+  return (
+    <div className="scroll">
+      <div style={{ display: "flex", gap: 6, padding: "5px 8px", borderBottom: "1px solid var(--line)", alignItems: "center", position: "sticky", top: 0, background: "var(--panel)", zIndex: 3 }}>
+        {(["nodes", "contracts", "remote"] as Tab[]).map((t) => (
+          <button key={t} className={`tag ${tab === t ? "on" : ""}`} style={{ background: "none", cursor: "pointer" }} onClick={() => setTab(t)}>
+            {t}
+          </button>
+        ))}
+        {tab === "nodes" && <input className="inp" style={{ marginLeft: "auto", width: 140 }} placeholder="filter" value={q} onChange={(e) => setQ(e.target.value)} />}
+      </div>
+
+      {tab === "nodes" &&
+        nodes.map((n) => {
+          const head = n.cat !== lastCat ? n.cat : null;
+          lastCat = n.cat;
+          return (
+            <div key={n.type}>
+              {head && <div className="h2">{head}</div>}
+              <div className="menu-it" style={{ display: "flex", gap: 8, padding: "3px 10px", cursor: "pointer", alignItems: "center" }} onClick={() => addNode(n.type, 160 + Math.random() * 200, 100 + Math.random() * 200)}>
+                <span style={{ display: "flex", gap: 2 }}>
+                  {n.outputs.map((o) => (
+                    <i key={o.id} style={{ width: 6, height: 6, borderRadius: "50%", background: PORT_COLOR[o.type], display: "inline-block" }} />
+                  ))}
+                </span>
+                <span>{n.title}</span>
+                <span className="grow" />
+                <span className="dim">{n.origin}</span>
+              </div>
+            </div>
+          );
+        })}
+
+      {tab === "contracts" && (
+        <div className="pad">
+          <div className="dim" style={{ marginBottom: 8, lineHeight: 1.6 }}>
+            A connection is legal only when the contract of the producer fits the consumer. Repositories join the lab by declaring <span style={{ color: "var(--fg)" }}>lab.contract.json</span> (see docs/CONTRACTS.md); the sync reads it and raises their score.
+          </div>
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>contract</th>
+                <th>shape</th>
+                <th>produced by</th>
+                <th>consumed by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(Object.keys(CONTRACT_OF) as PortType[]).map((t) => {
+                const prod = NODES.filter((n) => n.outputs.some((o) => o.type === t)).map((n) => n.title);
+                const cons = NODES.filter((n) => n.inputs.some((i) => i.type === t)).map((n) => n.title);
+                return (
+                  <tr key={t}>
+                    <td style={{ color: PORT_COLOR[t] }}>{CONTRACT_OF[t]}</td>
+                    <td className="dim" style={{ whiteSpace: "normal", maxWidth: 220 }}>
+                      {CONTRACT_DOCS[t]}
+                    </td>
+                    <td style={{ whiteSpace: "normal", maxWidth: 200 }}>{prod.join(", ") || "—"}</td>
+                    <td style={{ whiteSpace: "normal", maxWidth: 200 }}>{cons.join(", ") || "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab === "remote" && (
+        <div className="pad">
+          <div className="dim" style={{ marginBottom: 8, lineHeight: 1.6 }}>
+            procmat/1 materials live from <span style={{ color: "var(--fg)" }}>mat.lab.proto-1</span> (GitHub raw, cached 10 min). The CPU adapter interprets the common nodes; unknown ones degrade (marked ≈).
+          </div>
+          {err && <div className="bad">{err}</div>}
+          {!remote && !err && <div className="dim">loading catalog …</div>}
+          {cats.map((c) => (
+            <div key={c}>
+              <div className="h2" style={{ paddingLeft: 0 }}>
+                {c}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {remote!
+                  .filter((r) => r.category === c)
+                  .map((r) => (
+                    <button key={r.id} className="btn sm" disabled={busy === r.id} onClick={() => importMat(r)} title={r.id}>
+                      {busy === r.id ? "…" : r.name}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

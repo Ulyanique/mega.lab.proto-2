@@ -1,0 +1,64 @@
+# Contracts
+
+`labs.hub` connects experiments written on different stacks through **small, versioned contracts**.
+A connection (a wire in the graph, a bridge between an iframe and the lab, a vendored module) is legal only
+when the producer's contract fits the consumer's.
+
+| id | value | notes |
+|----|-------|-------|
+| `scalar/1` | `number` | |
+| `color/1` | `"#rrggbb"` | sRGB |
+| `texture/1` | `{ w, h, data: Float32Array RGBA }` | tileable, row 0 = v 0, colours sRGB-encoded; scalar and colour are auto-promoted to textures |
+| `material/1` | `{ albedo?, height?, roughnessTex?, color, roughness, metalness, normalStrength, emissive…, tiling }` | maps are `texture/1`; normal map is derived from height |
+| `mesh/1` | `{ designation, family, geometry, size[mm], massG }` | triangles, **mm**, **Y-up**, origin at the centre of the base |
+| `object/1` | `{ mesh, material?, position, rotY, scale }` | |
+| `fx/1` | `{ preset, count, size, speed, spread, life, gravity, turbulence, colorA, colorB, additive, volume, intensity }` | `volume > 0` = particles wrap in a box around the viewer (snow, rain, dust) |
+| `terrain/1` | `{ seed, amp, freq, octaves, ridged, warp, sea, temperature, moisture }` | a **pure function** `height(x,z)`; same seed ⇒ same world, infinite domain |
+| `world/1` | terrain + palette(grass, rock, sand, snow) + relic mesh/material + weather/campfire fx + atmosphere | consumed by the game |
+| `scene/1` | `{ objects[], fx[], env }` | consumed by the 3D preview |
+
+Planned: `audio/1`, `film/1`, `image/1`, `graph/1`, `terrain/2` (spherical), `lab.bridge/1` (see ROADMAP).
+
+## Joining the lab: `lab.contract.json`
+
+Put this file in the root of a repository (any language / stack). The sync reads it from
+`raw.githubusercontent.com/<owner>/<repo>/<branch>/lab.contract.json`, validates it, shows it in **Sources**
+and rewards declared contracts in the score.
+
+```json
+{
+  "schema": "lab.contract/1",
+  "id": "parts.lab",
+  "provides": [
+    { "capability": "part.iso", "contract": "mesh/1", "entry": "src/catalog/index.ts" }
+  ],
+  "consumes": [
+    { "capability": "material.procedural", "contract": "material/1" }
+  ],
+  "embed": "https://ulyanique.github.io/parts.lab.proto-4/",
+  "bridge": "lab.bridge/1"
+}
+```
+
+Capability ids in use: `part.iso`, `material.procedural`, `texture.scan`, `fx.particles`, `fx.fire`, `fx.water`,
+`terrain.planet`, `world.procedural`, `render.gi`, `image.paint`, `model.procedural`, `audio.synth`,
+`film.cinematic`, `tool.editor`, `knowledge.graph`, `game.runtime`.
+
+## Choosing "the best"
+
+Every capability slot lists all repositories that provide it. The **champion** is the highest score unless a
+human pinned another one:
+
+```
+score = freshness(25, e^(-days/45)) + declared contract(25) + depth(15, log size) + docs(10)
+      + originality(14, not a fork) + modern stack(9) + kind bonus(4) + stars(4)
+```
+
+The score is intentionally transparent (see the expanded row in *Sources*) and is meant to be replaced by
+conformance-test results (ROADMAP §2).
+
+## Adding a node to the kernel
+
+1. Add a `NodeDef` to `src/kernel/nodes.ts` (ports typed by contract, params, `run`).
+2. `origin` names the repo lineage it is distilled from — shown in the UI.
+3. Done: it appears in the node menu, library, palette and is evaluated with signature-based caching.
