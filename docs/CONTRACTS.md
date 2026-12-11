@@ -17,6 +17,12 @@ when the producer's contract fits the consumer's.
 | `world/1` | terrain + palette(grass, rock, sand, snow) + relic mesh/material + weather/campfire fx + atmosphere | consumed by the game |
 | `scene/1` | `{ objects[], fx[], env }` | consumed by the 3D preview |
 
+## Portable values
+
+`schemas/lab.values.schema.json` defines a tagged JSON envelope for every current port type. `src/kernel/portable.ts` implements `serializeValue` / `deserializeValue`, including nested values in `material/1`, `object/1`, `world/1` and `scene/1`. Texture pixels and mesh attributes are encoded as base64 little-endian binary blocks (`f32le` / `u32le`); Three.js `BufferGeometry` is reconstructed only at the runtime boundary. The current v1 codec embeds those blocks in JSON for portability; a content-addressed asset store can externalize the same blocks later without changing graph semantics.
+
+The codec validates the envelope and checks binary byte counts, attribute dimensions, triangle indices and finite scalar values. Round-trip tests cover all ten current graph port types. It is a value-transfer format, not a project/plugin installer or permission to execute code.
+
 Planned: `audio/1`, `film/1`, `image/1`, `graph/1`, `terrain/2` (spherical), `lab.bridge/1` (see ROADMAP).
 
 ## Joining the lab: `lab.contract.json`

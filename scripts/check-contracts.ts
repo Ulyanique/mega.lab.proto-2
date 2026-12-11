@@ -2,11 +2,13 @@ import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { readFileSync } from "node:fs";
 import contractSchema from "../schemas/lab.contract.schema.json";
+import valuesSchema from "../schemas/lab.values.schema.json";
 
 const manifest = JSON.parse(readFileSync("lab.contract.json", "utf8")) as unknown;
 const ajv = new Ajv2020({ allErrors: true, strict: true });
 addFormats(ajv);
 const validate = ajv.compile(contractSchema);
+ajv.compile(valuesSchema);
 
 if (!validate(manifest)) {
   console.error("lab.contract.json does not match schemas/lab.contract.schema.json:");

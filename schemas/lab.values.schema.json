@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://labs.hub/schemas/lab.values/1.json",
+  "title": "labs.hub portable contract values",
+  "description": "JSON-safe envelopes for every current graph port type. Binary payloads use base64-encoded little-endian buffers.",
+  "$ref": "#/$defs/portableValue",
+  "$defs": {
+    "number": { "type": "number" },
+    "string": { "type": "string" },
+    "nullableString": { "type": ["string", "null"] },
+    "binary": {
+      "type": "object",
+      "required": ["format", "itemSize", "count", "data"],
+      "properties": {
+        "format": { "enum": ["f32le", "u32le"] },
+        "itemSize": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "count": { "type": "integer", "minimum": 1 },
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "tuple3": {
+      "type": "array",
+      "prefixItems": [{ "$ref": "#/$defs/number" }, { "$ref": "#/$defs/number" }, { "$ref": "#/$defs/number" }],
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "scalarValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "scalar/1" }, "data": { "$ref": "#/$defs/number" } },
+      "additionalProperties": false
+    },
+    "colorValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "color/1" }, "data": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" } },
+      "additionalProperties": false
+    },
+    "textureData": {
+      "type": "object",
+      "required": ["w", "h", "colorSpace", "rowOrder", "pixels"],
+      "properties": {
+        "w": { "type": "integer", "minimum": 1 },
+        "h": { "type": "integer", "minimum": 1 },
+        "colorSpace": { "const": "srgb" },
+        "rowOrder": { "const": "bottom-up" },
+        "pixels": { "$ref": "#/$defs/binary" }
+      },
+      "additionalProperties": false
+    },
+    "textureValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "texture/1" }, "data": { "$ref": "#/$defs/textureData" } },
+      "additionalProperties": false
+    },
+    "materialData": {
+      "type": "object",
+      "required": ["name", "color", "albedo", "roughness", "roughnessTex", "metalness", "height", "normalStrength", "emissive", "emissiveIntensity", "tiling"],
+      "properties": {
+        "name": { "type": "string" },
+        "color": { "type": "string" },
+        "albedo": { "anyOf": [{ "$ref": "#/$defs/textureValue" }, { "type": "null" }] },
+        "roughness": { "$ref": "#/$defs/number" },
+        "roughnessTex": { "anyOf": [{ "$ref": "#/$defs/textureValue" }, { "type": "null" }] },
+        "metalness": { "$ref": "#/$defs/number" },
+        "height": { "anyOf": [{ "$ref": "#/$defs/textureValue" }, { "type": "null" }] },
+        "normalStrength": { "$ref": "#/$defs/number" },
+        "emissive": { "type": "string" },
+        "emissiveIntensity": { "$ref": "#/$defs/number" },
+        "tiling": { "$ref": "#/$defs/number" },
+        "approx": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "materialValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "material/1" }, "data": { "$ref": "#/$defs/materialData" } },
+      "additionalProperties": false
+    },
+    "meshData": {
+      "type": "object",
+      "required": ["designation", "family", "size", "massG", "geometry"],
+      "properties": {
+        "designation": { "type": "string" },
+        "family": { "type": "string" },
+        "size": { "$ref": "#/$defs/tuple3" },
+        "massG": { "$ref": "#/$defs/number" },
+        "geometry": {
+          "type": "object",
+          "required": ["position"],
+          "properties": {
+            "position": { "$ref": "#/$defs/binary" },
+            "index": { "$ref": "#/$defs/binary" },
+            "normal": { "$ref": "#/$defs/binary" },
+            "uv": { "$ref": "#/$defs/binary" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "meshValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "mesh/1" }, "data": { "$ref": "#/$defs/meshData" } },
+      "additionalProperties": false
+    },
+    "objectData": {
+      "type": "object",
+      "required": ["mesh", "material", "position", "rotY", "scale"],
+      "properties": {
+        "mesh": { "$ref": "#/$defs/meshValue" },
+        "material": { "anyOf": [{ "$ref": "#/$defs/materialValue" }, { "type": "null" }] },
+        "position": { "$ref": "#/$defs/tuple3" },
+        "rotY": { "$ref": "#/$defs/number" },
+        "scale": { "$ref": "#/$defs/number" }
+      },
+      "additionalProperties": false
+    },
+    "objectValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "object/1" }, "data": { "$ref": "#/$defs/objectData" } },
+      "additionalProperties": false
+    },
+    "fxData": {
+      "type": "object",
+      "required": ["preset", "count", "size", "speed", "spread", "life", "gravity", "turbulence", "colorA", "colorB", "additive", "volume", "intensity"],
+      "properties": {
+        "preset": { "type": "string" },
+        "count": { "type": "number" },
+        "size": { "$ref": "#/$defs/number" },
+        "speed": { "$ref": "#/$defs/number" },
+        "spread": { "$ref": "#/$defs/number" },
+        "life": { "$ref": "#/$defs/number" },
+        "gravity": { "$ref": "#/$defs/number" },
+        "turbulence": { "$ref": "#/$defs/number" },
+        "colorA": { "type": "string" },
+        "colorB": { "type": "string" },
+        "additive": { "type": "boolean" },
+        "volume": { "$ref": "#/$defs/number" },
+        "intensity": { "$ref": "#/$defs/number" }
+      },
+      "additionalProperties": false
+    },
+    "fxValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "fx/1" }, "data": { "$ref": "#/$defs/fxData" } },
+      "additionalProperties": false
+    },
+    "terrainData": {
+      "type": "object",
+      "required": ["seed", "amp", "freq", "octaves", "ridged", "warp", "sea", "temperature", "moisture"],
+      "properties": {
+        "seed": { "type": "number" },
+        "amp": { "$ref": "#/$defs/number" },
+        "freq": { "$ref": "#/$defs/number" },
+        "octaves": { "type": "number" },
+        "ridged": { "$ref": "#/$defs/number" },
+        "warp": { "$ref": "#/$defs/number" },
+        "sea": { "$ref": "#/$defs/number" },
+        "temperature": { "$ref": "#/$defs/number" },
+        "moisture": { "$ref": "#/$defs/number" }
+      },
+      "additionalProperties": false
+    },
+    "terrainValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "terrain/1" }, "data": { "$ref": "#/$defs/terrainData" } },
+      "additionalProperties": false
+    },
+    "worldData": {
+      "type": "object",
+      "required": ["terrain", "palette", "relic", "weather", "flame", "treeDensity", "relicDensity", "relicSize", "relicMinDistance", "campfireRate", "fog", "timeOfDay", "dayLength", "viewDistance"],
+      "properties": {
+        "terrain": { "$ref": "#/$defs/terrainValue" },
+        "palette": {
+          "type": "object",
+          "required": ["grass", "rock", "sand", "snow"],
+          "properties": {
+            "grass": { "anyOf": [{ "$ref": "#/$defs/materialValue" }, { "type": "null" }] },
+            "rock": { "anyOf": [{ "$ref": "#/$defs/materialValue" }, { "type": "null" }] },
+            "sand": { "anyOf": [{ "$ref": "#/$defs/materialValue" }, { "type": "null" }] },
+            "snow": { "anyOf": [{ "$ref": "#/$defs/materialValue" }, { "type": "null" }] }
+          },
+          "additionalProperties": false
+        },
+        "relic": {
+          "anyOf": [
+            { "type": "object", "required": ["mesh", "material"], "properties": { "mesh": { "$ref": "#/$defs/meshValue" }, "material": { "anyOf": [{ "$ref": "#/$defs/materialValue" }, { "type": "null" }] } }, "additionalProperties": false },
+            { "type": "null" }
+          ]
+        },
+        "weather": { "anyOf": [{ "$ref": "#/$defs/fxValue" }, { "type": "null" }] },
+        "flame": { "anyOf": [{ "$ref": "#/$defs/fxValue" }, { "type": "null" }] },
+        "treeDensity": { "$ref": "#/$defs/number" },
+        "relicDensity": { "$ref": "#/$defs/number" },
+        "relicSize": { "$ref": "#/$defs/number" },
+        "relicMinDistance": { "$ref": "#/$defs/number" },
+        "campfireRate": { "$ref": "#/$defs/number" },
+        "fog": { "$ref": "#/$defs/number" },
+        "timeOfDay": { "$ref": "#/$defs/number" },
+        "dayLength": { "$ref": "#/$defs/number" },
+        "viewDistance": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "worldValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "world/1" }, "data": { "$ref": "#/$defs/worldData" } },
+      "additionalProperties": false
+    },
+    "sceneData": {
+      "type": "object",
+      "required": ["objects", "fx", "env"],
+      "properties": {
+        "objects": { "type": "array", "items": { "$ref": "#/$defs/objectValue" } },
+        "fx": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["spec", "position"],
+            "properties": { "spec": { "$ref": "#/$defs/fxValue" }, "position": { "$ref": "#/$defs/tuple3" } },
+            "additionalProperties": false
+          }
+        },
+        "env": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "sceneValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "scene/1" }, "data": { "$ref": "#/$defs/sceneData" } },
+      "additionalProperties": false
+    },
+    "portableValue": {
+      "oneOf": [
+        { "$ref": "#/$defs/scalarValue" },
+        { "$ref": "#/$defs/colorValue" },
+        { "$ref": "#/$defs/textureValue" },
+        { "$ref": "#/$defs/materialValue" },
+        { "$ref": "#/$defs/meshValue" },
+        { "$ref": "#/$defs/objectValue" },
+        { "$ref": "#/$defs/fxValue" },
+        { "$ref": "#/$defs/terrainValue" },
+        { "$ref": "#/$defs/worldValue" },
+        { "$ref": "#/$defs/sceneValue" }
+      ]
+    }
+  }
+}

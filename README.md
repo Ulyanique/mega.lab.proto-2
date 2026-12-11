@@ -42,12 +42,13 @@ Environment (all optional):
 ## Architecture
 
 ```
-src/kernel      contracts, noise, textures, ISO parts, FX, terrain, node registry, evaluator
+src/kernel      contracts, portable value codecs, noise, textures, ISO parts, FX, terrain, node registry, evaluator
 src/game        infinite world: chunks, splat material, props, sky, player
 src/store       zustand: graph, dock layout, workspaces, projects (persisted in Postgres + localStorage)
 src/ui          shell, dock, palette, panels (nodes, 3D, image, game, inspector, library, sources, embed)
 src/lib         repo classifier/scorer, offline snapshot builder, GitHub sync, scheduler
 src/app/api     sources, sync, store (workspaces/projects), remote (raw JSON proxy), health
+schemas          JSON Schemas for repository manifests and portable graph values
 public/upstream pinned upstream assets with license and revision provenance
 docs/CONTRACTS.md   the current contracts and how a repository joins the lab
 docs/ARCHITECTURE.md target design for a universal, repo-pluggable creative runtime
