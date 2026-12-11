@@ -6,6 +6,8 @@ Status legend: ☐ planned · ◐ partially done (what exists is noted).
 ## Strategic direction
 
 The target is a modular creative runtime, not a monolithic engine. Modules may be adapters, license-compatible upstream implementations, or first-party implementations; no capability has to be imported from another repository. Repositories become installable modules only after license/provenance review, contract conformance, and revision pinning. Stable contracts let independent projects connect cross-domain work (for example, guitar geometry + string physics + audio synthesis) without sharing mutable internals. Keep discovery (`lab.contract.json`) separate from execution; use domain runtimes for game, rendering, image, geometry and audio. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for boundaries, module lifecycle and migration phases.
+Working rules for humans and agents are in a single [`AGENTS.md`](AGENTS.md) (the old `AGNETS.md`
+has been merged into it and deleted).
 
 Recommended order before adding more domains:
 1. ✅ Stabilize serializable value contracts and conformance tests for all ten current graph-port types.
@@ -22,6 +24,9 @@ The target model is explicit: projects own apps and their graphs; graphs can con
 - Workspaces (split/resize/swap/maximise/save), command palette, node editor, 3D preview, image/texture view, Embed panel.
 - First-person game with an **infinite, deterministic** procedural world driven live by the graph (terrain → splat materials → trees/rocks → ISO "relics" → campfires/weather → day/night).
 - `procmat/1` import from `mat.lab.*` (CPU, approximate).
+- **STL (binary) / OBJ export** of any `mesh/1` or `scene/1` result from the Inspector
+  (`src/kernel/export.ts`, pure + tested; exchange with `mega.lab.proto-1`, see
+  `docs/EXCHANGE-mega-lab-proto-1.md`).
 
 ## 1 · Project, implementations & composition (foundational priority)
 
@@ -73,7 +78,11 @@ Current behavior is still graph-centric: saves persist one `Graph`, node impleme
 
 - ◐ Ctrl/⌘-click multi-select and reusable node groups are implemented; ☐ box-select, undo/redo, copy/paste, comments/frames, and minimap remain.
 - ◐ Detachable floating panel windows (move/resize, minimize, maximize, close, restore and redock), edge drag-to-dock, tab groups, per-workspace graph focus, a movable taskbar, and an environment settings panel are implemented; ☐ multi-monitor detach remains.
-- ☐ Image mode: layers, brush, 2D compositor; texture baking to PNG sets (albedo/normal/ORM) and glTF export of parts/scenes; STL/STEP export for parts (`parts.lab` scripts).
+- ◐ Image mode: layers, brush, 2D compositor — not started; texture baking to PNG sets
+  (albedo/normal/ORM) — not started. **STL/OBJ export of parts and scenes is done**
+  (`src/kernel/export.ts`, `src/lib/export-actions.ts`, Inspector buttons, unit tests and the
+  visual smoke download check). Remaining: glTF/GLB from the 3D panel (`exportGLTF` is written
+  but not wired), STEP via `parts.lab` scripts, and baking to PNG.
 - ☐ **Machine builder**: assemblies with mates/joints, kinematics, BOM and mass properties; consumes `part.iso` instances.
 - ☐ GPU execution of texture nodes (GLSL) with the CPU evaluator as fallback; async evaluation in a worker with progress.
 - ☐ Timeline/animation (keyframes on any param), parameter drivers, presets & variations (`vary.ts` from `mat.lab`).

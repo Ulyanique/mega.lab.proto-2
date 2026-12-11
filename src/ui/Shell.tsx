@@ -124,7 +124,7 @@ export default function Shell() {
         <button className="kbd icon" aria-label="Environment settings" onClick={() => { setPalette(false); setSettingsOpen(true); }} title={`Environment settings (${MOD}+,)`} aria-haspopup="dialog">
           <Icon d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7M10.5 3v3M5.5 10v3" />
         </button>
-        <button className="kbd" onClick={() => setPalette(true)} title={`Command palette (${MOD}+K)`} aria-label="Command palette">
+        <button className="kbd" onClick={() => setPalette(true)} title={`Command palette (${MOD}+K)`} aria-label="Open command palette">
           {MOD} K
         </button>
       </div>

@@ -15,6 +15,14 @@ npm run build && npm start      # set DATABASE_URL for the full application
 
 Set `DATABASE_URL` to a PostgreSQL connection string to enable live repository sync and server-side project/workspace saves. Without it, the editor and bundled read-only repository snapshot work offline, while projects/layouts use local storage. `/api/health` reports database readiness.
 
+## Export
+
+Any node whose result is `mesh/1` or `scene/1` can be saved from the **Inspector**: `STL` (binary,
+millimetres — 3D printing and CAD) and `OBJ` (groups, vertices and normals — CAD/DCC). Conversion is a
+pure kernel module (`src/kernel/export.ts`), covered by `src/kernel/export.test.ts`. This pipeline is
+the practical exchange with [`mega.lab.proto-1`](https://github.com/Ulyanique/mega.lab.proto-1); see
+`docs/EXCHANGE-mega-lab-proto-1.md` for what was adopted and what was deliberately left out.
+
 ## Checks
 
 ```bash
@@ -23,9 +31,12 @@ npm run typecheck
 npm run contracts:check
 npm test
 npm run build
-npm run dev                      # start the app before visual smoke tests
-npm run test:visual              # uses bundled @sparticuz/chromium; saves screenshots in artifacts/visual/
+npm run dev                      # start the app before browser checks
+npm run test:visual              # full UI smoke: bundled @sparticuz/chromium, screenshots + STL in artifacts/visual/
+npm run drill:export             # focused export drill: selects an ISO part, downloads STL, prints bytes/layout
 ```
+
+`npm test` runs every `src/**/*.test.ts` through `tsx --test`; no test list to maintain.
 
 The proposed GitHub Actions file is `.github/workflows-updates/ci.yml`; it is intentionally not active. Copy it to `.github/workflows/ci.yml` manually when you want to enable it.
 
@@ -42,7 +53,7 @@ Environment (all optional):
 ## Architecture
 
 ```
-src/kernel      contracts, project/value codecs, reusable groups, noise, textures, ISO parts, FX, terrain, node registry, evaluator
+src/kernel      contracts, project/value codecs, reusable groups, noise, textures, ISO parts, FX, terrain, node registry, evaluator, STL/OBJ exporters
 src/game        infinite world: chunks, splat material, props, sky, player
 src/store       zustand: graph, dock layout, workspaces, projects (persisted in Postgres + localStorage)
 src/ui          shell, dock, palette, panels (nodes, 3D, image, game, inspector, library, sources, embed)

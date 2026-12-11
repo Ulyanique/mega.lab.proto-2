@@ -59,7 +59,7 @@ try {
   await savedWorkspace.waitFor({ state: "detached" });
   await settings.getByRole("button", { name: "Done" }).click();
 
-  await page.getByRole("button", { name: "⌘K" }).click();
+  await page.getByRole("button", { name: "Open command palette" }).click();
   await page.getByPlaceholder("command, workspace, node …").waitFor({ state: "visible" });
   await page.screenshot({ path: resolve(outputDir, "command-palette.png"), fullPage: true });
   await page.keyboard.press("Escape");
@@ -140,6 +140,29 @@ try {
   await tabFloating.waitFor({ state: "detached" });
   await page.locator(".tab-strip").waitFor({ state: "visible" });
   assert.match(await page.locator(".dock-shell").getAttribute("class") ?? "", /taskbar-bottom/);
+
+  // Export path (exchange with mega.lab.proto-1): an ISO part node must offer STL/OBJ and
+  // the browser must receive a well-formed binary STL.
+  await page.getByRole("button", { name: "Lab", exact: true }).click();
+  await page.getByLabel("panel type").first().selectOption("nodes");
+  await page.locator(".nd").filter({ hasText: /ISO 4017/ }).first().click();
+  await page.getByLabel("panel type").first().selectOption("inspector");
+  const stlButton = page.getByRole("button", { name: "export STL" }).first();
+  await stlButton.waitFor({ state: "visible", timeout: 15_000 });
+  await page.screenshot({ path: resolve(outputDir, "export-buttons.png"), fullPage: true });
+  const [stlDownload] = await Promise.all([
+    page.waitForEvent("download", { timeout: 30_000 }),
+    stlButton.click(),
+  ]);
+  assert.match(stlDownload.suggestedFilename(), /\.stl$/, "STL export downloads a .stl file");
+  const stlPath = resolve(outputDir, stlDownload.suggestedFilename());
+  await stlDownload.saveAs(stlPath);
+  const { readFile } = await import("node:fs/promises");
+  const stl = await readFile(stlPath);
+  assert.ok(stl.byteLength > 84, "STL has a header and at least one triangle");
+  const stlTriangles = new DataView(stl.buffer, stl.byteOffset, stl.byteLength).getUint32(80, true);
+  assert.equal(stl.byteLength, 84 + stlTriangles * 50, "binary STL layout is 84 + n×50 bytes");
+  assert.ok(stlTriangles > 100, `part mesh should be detailed, got ${stlTriangles} triangles`);
 
   assert.deepEqual(pageErrors, [], `unexpected browser errors: ${pageErrors.join("; ")}`);
   assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join("; ")}`);
