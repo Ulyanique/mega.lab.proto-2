@@ -17,12 +17,24 @@ when the producer's contract fits the consumer's.
 | `world/1` | terrain + palette(grass, rock, sand, snow) + relic mesh/material + weather/campfire fx + atmosphere | consumed by the game |
 | `scene/1` | `{ objects[], fx[], env }` | consumed by the 3D preview |
 
+## Portable values
+
+`schemas/lab.values.schema.json` defines a tagged JSON envelope for every current port type. `src/kernel/portable.ts` implements `serializeValue` / `deserializeValue`, including nested values in `material/1`, `object/1`, `world/1` and `scene/1`. Texture pixels and mesh attributes are encoded as base64 little-endian binary blocks (`f32le` / `u32le`); Three.js `BufferGeometry` is reconstructed only at the runtime boundary. The current v1 codec embeds those blocks in JSON for portability; a content-addressed asset store can externalize the same blocks later without changing graph semantics.
+
+The codec validates the envelope and checks binary byte counts, attribute dimensions, triangle indices and finite scalar values. Round-trip tests cover all ten current graph port types. It is a value-transfer format, not a project/plugin installer or permission to execute code.
+
+## Project documents
+
+`schemas/lab.project.schema.json` and `src/kernel/project.ts` define the first `lab.project/1` application-document format. It wraps graphs and reserves versioned fields for application entry/template, group definitions, module revision pins, per-capability implementation choices, asset references, settings and optional presentation metadata. `migrateProject` accepts legacy graph-only saves and imports as a one-graph project; project JSON export/import uses the envelope. Validation checks graph references and duplicate IDs as well as the JSON Schema.
+
+The editor can create, rename, switch, delete and mark the application entry among a project's graphs; the active editing graph is remembered per project. Reusable groups can be created from selected nodes, expose inferred typed boundary ports, be edited as nested graphs, and execute through the group flattener. Custom interface editing, ungroup, group removal/management, external module installation/resolution, asset packaging and project-specific views remain roadmap work.
+
 Planned: `audio/1`, `film/1`, `image/1`, `graph/1`, `terrain/2` (spherical), `lab.bridge/1` (see ROADMAP).
 
 ## Joining the lab: `lab.contract.json`
 
-Put this file in the root of a repository (any language / stack). The sync reads it from
-`raw.githubusercontent.com/<owner>/<repo>/<branch>/lab.contract.json`, validates it, shows it in **Sources**
+Put this file in the root of a repository (any language / stack). Its normative JSON Schema is `schemas/lab.contract.schema.json`; run `npm run contracts:check` to validate this repository's declaration. The sync reads it from
+`raw.githubusercontent.com/<owner>/<repo>/<branch>/lab.contract.json`, validates and sanitizes it, shows it in **Sources**
 and rewards declared contracts in the score.
 
 ```json
@@ -39,6 +51,8 @@ and rewards declared contracts in the score.
   "bridge": "lab.bridge/1"
 }
 ```
+
+This manifest is a **discovery declaration**, not permission to execute repository code. The current Sources flow reads metadata and embeds a demo in an iframe; it does not install arbitrary remote modules. The target installable package manifest, lockfile, sandbox, and conformance lifecycle are specified in [`ARCHITECTURE.md`](./ARCHITECTURE.md). Projects must pin a reviewed revision before running plugin code.
 
 Capability ids in use: `part.iso`, `material.procedural`, `texture.scan`, `fx.particles`, `fx.fire`, `fx.water`,
 `terrain.planet`, `world.procedural`, `render.gi`, `image.paint`, `model.procedural`, `audio.synth`,

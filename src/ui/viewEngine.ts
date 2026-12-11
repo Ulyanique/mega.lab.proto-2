@@ -31,8 +31,12 @@ export class ViewEngine {
   private hemi = new THREE.HemisphereLight(0xffffff, 0x202028, 0.35);
   private volumeFx = false;
 
-  constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  constructor(
+    private canvas: HTMLCanvasElement,
+    context: WebGLRenderingContext | WebGL2RenderingContext,
+    private onError: (message: string) => void = () => undefined,
+  ) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const pm = new THREE.PMREMGenerator(this.renderer);
@@ -253,13 +257,20 @@ export class ViewEngine {
   private loop = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
-    this.last = now;
-    this.controls.update();
-    const h = this.renderer.getDrawingBufferSize(new THREE.Vector2()).y;
-    const scale = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
-    for (const f of this.fx) f.update(dt, scale, this.volumeFx ? this.anchor.clone().setY(0) : undefined);
-    this.renderer.render(this.scene, this.camera);
+    try {
+      const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
+      this.last = now;
+      this.controls.update();
+      const h = this.renderer.getDrawingBufferSize(new THREE.Vector2()).y;
+      const scale = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+      for (const f of this.fx) f.update(dt, scale, this.volumeFx ? this.anchor.clone().setY(0) : undefined);
+      this.renderer.render(this.scene, this.camera);
+    } catch (error) {
+      this.disposed = true;
+      cancelAnimationFrame(this.raf);
+      this.clear();
+      this.onError(error instanceof Error ? error.message : "WebGL rendering failed");
+    }
   };
 
   dispose() {
@@ -268,7 +279,8 @@ export class ViewEngine {
     this.clear();
     this.controls.dispose();
     this.steel.dispose();
+    // Do not force-loss the canvas context: React Strict Mode immediately remounts
+    // effects in development and reuses this same canvas for the second renderer.
     this.renderer.dispose();
-    this.renderer.forceContextLoss();
   }
 }

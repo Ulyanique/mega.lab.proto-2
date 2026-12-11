@@ -1,7 +1,9 @@
 "use client";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
-import { NODES, NODE_MAP, isMat, isTex } from "@/kernel/nodes";
+import { NODES, isMat, isMesh, isTex } from "@/kernel/nodes";
+import { groupIdFromNodeType, resolveNodeDefinition } from "@/kernel/groups";
+import type { GroupDefinition } from "@/kernel/project";
 import { PORT_COLOR, canConnect, type GNode, type PortType, type Tex, type Value } from "@/kernel/types";
 import { constTex, texToCanvas } from "@/kernel/texture";
 import { useResult } from "../hooks";
@@ -11,12 +13,30 @@ const HEAD = 22;
 const ROW = 18;
 const TH = 64;
 
-function metrics(n: GNode) {
-  const d = NODE_MAP.get(n.type);
+function metrics(n: GNode, groups: GroupDefinition[]) {
+  const d = resolveNodeDefinition(n.type, groups);
   const rows = Math.max(1, d ? Math.max(d.inputs.length, d.outputs.length) : 1);
   const thumb = !!d?.outputs.some((o) => o.type === "tex" || o.type === "material");
   return { d, rows, thumb, h: HEAD + rows * ROW + 6 + (thumb ? TH : 0) };
 }
+
+function nodeLabel(n: GNode, output: Record<string, Value> | undefined, groups: GroupDefinition[]): string {
+  if (n.type === "part.iso" || n.type === "part.catalog") {
+    const mesh = output?.out;
+    if (isMesh(mesh)) return mesh.designation;
+
+    const params = n.params;
+    if (n.type === "part.catalog") return String(params.partId ?? "Catalog Part");
+    const standard = String(params.std ?? "ISO Part");
+    if (standard === "ISO 15") return `Bearing ${String(params.bearing ?? "6204")} · ${standard}`;
+    if (standard === "ISO 53") return `Gear m${String(params.module ?? 2)} z${String(params.teeth ?? 24)} · ${standard}`;
+    const size = String(params.size ?? "M10");
+    const length = String(params.length ?? 40);
+    return `${size}×${length} · ${standard}`;
+  }
+  return resolveNodeDefinition(n.type, groups)?.title ?? n.type;
+}
+
 const portY = (n: GNode, i: number) => n.y + HEAD + i * ROW + ROW / 2 + 1;
 
 function thumbOf(out: Record<string, Value> | undefined, outs: { id: string }[]): Tex | null {
@@ -51,13 +71,18 @@ interface MenuState {
 
 export default function NodesPanel() {
   const graph = useLab((s) => s.graph);
+  const groups = useLab((s) => s.projectDocument.groups);
+  const groupPath = useLab((s) => s.groupPath);
   const selected = useLab((s) => s.selected);
-  const { select, moveNode, connect, removeEdge, removeNodes, addNode } = useLab.getState();
+  const selectedNodes = useLab((s) => s.selectedNodes);
+  const { select, toggleNodeSelection, moveNode, connect, removeEdge, removeNodes, addNode, openGroup, closeGroup } = useLab.getState();
   const res = useResult();
   const root = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ x: 30, y: 20, k: 0.85 });
   const viewRef = useRef(view);
-  viewRef.current = view;
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
   const drag = useRef<
     | { t: "pan"; sx: number; sy: number; vx: number; vy: number; moved: boolean }
     | { t: "node"; id: string; sx: number; sy: number; ox: number; oy: number }
@@ -123,7 +148,7 @@ export default function NodesPanel() {
         if (ed) {
           removeEdge(ed.id);
           const src = byId.get(ed.from);
-          const type = NODE_MAP.get(src?.type ?? "")?.outputs.find((o) => o.id === ed.fromPort)?.type ?? "number";
+          const type = resolveNodeDefinition(src?.type ?? "", groups)?.outputs.find((o) => o.id === ed.fromPort)?.type ?? "number";
           drag.current = { t: "link", from: ed.from, fromPort: ed.fromPort, type };
           const w = toWorld(e.clientX, e.clientY);
           setLink({ x: w.x, y: w.y, from: ed.from, fromPort: ed.fromPort });
@@ -133,6 +158,11 @@ export default function NodesPanel() {
     }
     if (nodeEl) {
       const id = nodeEl.dataset.node!;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        toggleNodeSelection(id);
+        drag.current = null;
+        return;
+      }
       const n = byId.get(id)!;
       select(id);
       setSelEdge(null);
@@ -185,7 +215,8 @@ export default function NodesPanel() {
       if (selEdge) {
         removeEdge(selEdge);
         setSelEdge(null);
-      } else if (selected) removeNodes([selected]);
+      } else if (selectedNodes.length) removeNodes(selectedNodes);
+      else if (selected) removeNodes([selected]);
     } else if (e.key === " ") {
       e.preventDefault();
       const m = mouse.current;
@@ -203,7 +234,7 @@ export default function NodesPanel() {
     let x1 = -1e9;
     let y1 = -1e9;
     for (const n of graph.nodes) {
-      const m = metrics(n);
+      const m = metrics(n, groups);
       x0 = Math.min(x0, n.x);
       y0 = Math.min(y0, n.y);
       x1 = Math.max(x1, n.x + W);
@@ -217,7 +248,7 @@ export default function NodesPanel() {
     if (!menu) return;
     const id = addNode(type, Math.round(menu.wx), Math.round(menu.wy));
     if (menu.from) {
-      const def = NODE_MAP.get(type)!;
+      const def = resolveNodeDefinition(type, groups)!;
       const target = def.inputs.find((p) => canConnect(menu.from!.type, p.type));
       if (target) connect(menu.from.node, menu.from.port, id, target.id);
     }
@@ -246,14 +277,20 @@ export default function NodesPanel() {
         setMenu({ sx: w.sx, sy: w.sy, wx: w.x, wy: w.y });
       }}
     >
+      {groupPath.length > 0 && (
+        <div style={{ position: "absolute", zIndex: 5, top: 8, left: 8, display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", background: "var(--panel)", border: "1px solid var(--line2)", borderRadius: 4 }} onPointerDown={(event) => event.stopPropagation()}>
+          <button className="btn sm" onClick={closeGroup}>← parent</button>
+          <span className="dim">Editing group: {groupPath.map((id) => groups.find((group) => group.id === id)?.name ?? id).join(" / ")}</span>
+        </div>
+      )}
       <div className="ne-layer" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
         <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", pointerEvents: "none" }} width={1} height={1}>
           {graph.edges.map((e) => {
             const a = byId.get(e.from);
             const b = byId.get(e.to);
             if (!a || !b) return null;
-            const ad = NODE_MAP.get(a.type);
-            const bd = NODE_MAP.get(b.type);
+            const ad = resolveNodeDefinition(a.type, groups);
+            const bd = resolveNodeDefinition(b.type, groups);
             const oi = ad?.outputs.findIndex((p) => p.id === e.fromPort) ?? 0;
             const ii = bd?.inputs.findIndex((p) => p.id === e.toPort) ?? 0;
             const type = ad?.outputs[oi]?.type ?? "number";
@@ -281,19 +318,33 @@ export default function NodesPanel() {
             (() => {
               const a = byId.get(link.from);
               if (!a) return null;
-              const oi = NODE_MAP.get(a.type)?.outputs.findIndex((p) => p.id === link.fromPort) ?? 0;
+              const oi = resolveNodeDefinition(a.type, groups)?.outputs.findIndex((p) => p.id === link.fromPort) ?? 0;
               return <path d={edgePath(a.x + W, portY(a, oi), link.x, link.y)} stroke="#fff" strokeDasharray="4 3" strokeWidth={1.3} fill="none" opacity={0.8} />;
             })()}
         </svg>
 
         {graph.nodes.map((n) => {
-          const m = metrics(n);
+          const m = metrics(n, groups);
           const d = m.d;
           const err = res.err.get(n.id);
+          const label = nodeLabel(n, res.out.get(n.id), groups);
           return (
-            <div key={n.id} data-node={n.id} className={`nd ${selected === n.id ? "sel1" : ""} ${err ? "err" : ""}`} style={{ left: n.x, top: n.y, width: W, height: m.h }} title={err}>
+            <div
+              key={n.id}
+              data-node={n.id}
+              className={`nd ${selectedNodes.includes(n.id) ? "sel1" : ""} ${err ? "err" : ""}`}
+              style={{ left: n.x, top: n.y, width: W, height: m.h }}
+              title={err ?? label}
+              onDoubleClick={(event) => {
+                const groupId = groupIdFromNodeType(n.type);
+                if (groupId) {
+                  event.stopPropagation();
+                  openGroup(groupId);
+                }
+              }}
+            >
               <div className="nd-h">
-                <b style={{ fontWeight: 500 }}>{d?.title ?? n.type}</b>
+                <b title={label} style={{ fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</b>
                 <span>{d?.origin}</span>
               </div>
               {Array.from({ length: m.rows }).map((_, i) => {
@@ -357,7 +408,6 @@ function AddMenu({ menu, onPick, onClose }: { menu: MenuState; onPick: (t: strin
     const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
     return NODES.filter((n) => (!menu.from || n.inputs.some((p) => canConnect(menu.from!.type, p.type)))).filter((n) => toks.every((t) => `${n.title} ${n.cat} ${n.origin} ${n.type}`.toLowerCase().includes(t)));
   }, [q, menu.from]);
-  let lastCat = "";
   return (
     <div className="menu" style={{ left: Math.max(4, menu.sx), top: Math.max(4, menu.sy) }} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <input
@@ -378,8 +428,7 @@ function AddMenu({ menu, onPick, onClose }: { menu: MenuState; onPick: (t: strin
       />
       <div className="list">
         {list.map((n, k) => {
-          const head = n.cat !== lastCat ? n.cat : null;
-          lastCat = n.cat;
+          const head = k === 0 || n.cat !== list[k - 1]?.cat ? n.cat : null;
           return (
             <div key={n.type}>
               {head && <div className="cat">{head}</div>}

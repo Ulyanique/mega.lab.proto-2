@@ -50,6 +50,7 @@ interface Data {
   events: Ev[];
   runs: Run[];
   pins: { capability: string; source: string }[];
+  offline?: boolean;
 }
 
 type Tab = "best" | "changes" | "repos";
@@ -82,10 +83,13 @@ export default function SourcesPanel() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const initial = window.setTimeout(() => void load(), 0);
     const h = () => void load();
     window.addEventListener("lab:synced", h);
-    return () => window.removeEventListener("lab:synced", h);
+    return () => {
+      window.clearTimeout(initial);
+      window.removeEventListener("lab:synced", h);
+    };
   }, [load]);
 
   const patch = async (name: string, body: Record<string, string>) => {
@@ -170,11 +174,12 @@ export default function SourcesPanel() {
             </label>
           </>
         )}
-        <button className="btn sm pri" onClick={doSync} disabled={busy}>
-          {busy ? "syncing …" : "sync now"}
+        <button className="btn sm pri" onClick={doSync} disabled={busy || Boolean(data?.offline)} title={data?.offline ? "Configure DATABASE_URL to enable upstream sync" : ""}>
+          {busy ? "syncing …" : data?.offline ? "offline snapshot" : "sync now"}
         </button>
       </div>
 
+      {data?.offline && <div className="pad dim">Bundled repository snapshot · configure DATABASE_URL to enable live sync and server-side pins.</div>}
       {err && <div className="pad bad">{err}</div>}
       {!data && !err && <div className="pad dim">loading registry …</div>}
 

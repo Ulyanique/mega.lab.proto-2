@@ -3,7 +3,9 @@ import { db } from "@/db";
 import { ensureSchema } from "@/db/ensure";
 import { capabilityPins, sourceEvents, sources, syncRuns } from "@/db/schema";
 import seed from "@/data/seed-sources.json";
-import { analyze, parseContract, scoreSource } from "@/lib/classify";
+import { analyze, scoreSource } from "@/lib/classify";
+import { parseContractManifest } from "@/lib/contractManifest";
+import { bundledOverview } from "@/lib/bundledOverview";
 
 export const OWNER = process.env.LAB_GITHUB_OWNER || "Ulyanique";
 const MAX_SCANS_PER_RUN = 40;
@@ -216,7 +218,7 @@ async function doSync(trigger: string): Promise<SyncResult> {
           raw(r.name, r.defaultBranch, "Cargo.toml"),
           raw(r.name, r.defaultBranch, "README.md"),
         ]);
-        const parsed = parseContract(json(c));
+        const parsed = parseContractManifest(json(c));
         contractStatus = parsed.status;
         manifest = parsed.manifest as unknown as Record<string, unknown> | null;
         packageJson = json(p);
@@ -297,6 +299,7 @@ async function doSync(trigger: string): Promise<SyncResult> {
 }
 
 export async function getOverview() {
+  if (!process.env.DATABASE_URL) return bundledOverview(OWNER);
   await ensureSchema();
   await seedIfEmpty();
   const [rows, events, runs, pins] = await Promise.all([

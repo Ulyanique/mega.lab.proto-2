@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
-import { NODE_MAP, isMat, isTex } from "@/kernel/nodes";
+import { isMat, isTex } from "@/kernel/nodes";
+import { resolveNodeDefinition } from "@/kernel/groups";
 import { normalOf } from "@/kernel/bridge";
 import { channelTex, texToCanvas } from "@/kernel/texture";
 import type { Tex } from "@/kernel/types";
@@ -12,6 +13,7 @@ type Ch = "rgb" | "r" | "g" | "b" | "luma";
 export default function ImagePanel() {
   const target = useLab((s) => s.imageTarget);
   const graph = useLab((s) => s.graph);
+  const groups = useLab((s) => s.projectDocument.groups);
   const res = useResult();
   const cv = useRef<HTMLCanvasElement>(null);
   const [map, setMap] = useState("");
@@ -19,7 +21,7 @@ export default function ImagePanel() {
   const [ch, setCh] = useState<Ch>("rgb");
 
   const node = graph.nodes.find((n) => n.id === target);
-  const def = node && NODE_MAP.get(node.type);
+  const def = node && resolveNodeDefinition(node.type, groups);
   const out = node ? res.out.get(node.id) : undefined;
 
   const maps = useMemo(() => {

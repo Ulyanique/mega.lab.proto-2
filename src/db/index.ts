@@ -3,8 +3,9 @@ import { Pool } from "pg";
 
 const databaseUrl = process.env.DATABASE_URL;
 
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
+/** The UI can run in local/offline mode without a database; DB-backed APIs report a clear error. */
+export function assertDatabaseConfigured(): void {
+  if (!databaseUrl) throw new Error("DATABASE_URL is not configured; database-backed features are unavailable");
 }
 
 const globalForDb = globalThis as typeof globalThis & {

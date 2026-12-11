@@ -1,27 +1,44 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
-import { NODE_MAP } from "@/kernel/nodes";
+import { resolveNodeDefinition } from "@/kernel/groups";
 import { ViewEngine } from "../viewEngine";
+import { supportsThreeShaderPrecision } from "../webglSupport";
 import { useResult, useSize } from "../hooks";
 
 export default function ViewportPanel() {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const eng = useRef<ViewEngine | null>(null);
+  const [rendererError, setRendererError] = useState<string | null>(null);
   const size = useSize(host);
   const res = useResult();
   const target = useLab((s) => s.viewTarget);
   const graph = useLab((s) => s.graph);
+  const groups = useLab((s) => s.projectDocument.groups);
 
   useEffect(() => {
-    if (!canvas.current) return;
-    const e = new ViewEngine(canvas.current);
-    eng.current = e;
-    return () => {
-      e.dispose();
-      eng.current = null;
-    };
+    const element = canvas.current;
+    if (!element) return;
+
+    try {
+      const gl = element.getContext("webgl2", { antialias: true }) ?? element.getContext("webgl", { antialias: true });
+      if (!gl || !supportsThreeShaderPrecision(gl)) {
+        window.setTimeout(() => setRendererError("3D preview unavailable: this browser does not provide the shader precision required by Three.js."), 0);
+        return;
+      }
+      const engine = new ViewEngine(element, gl, (message) => {
+        window.setTimeout(() => setRendererError(`3D preview unavailable: ${message}`), 0);
+      });
+      eng.current = engine;
+      return () => {
+        engine.dispose();
+        eng.current = null;
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "unknown renderer error";
+      window.setTimeout(() => setRendererError(`3D preview unavailable: ${message}`), 0);
+    }
   }, []);
 
   useEffect(() => {
@@ -29,23 +46,24 @@ export default function ViewportPanel() {
   }, [size]);
 
   const node = graph.nodes.find((n) => n.id === target);
-  const def = node && NODE_MAP.get(node.type);
+  const def = node && resolveNodeDefinition(node.type, groups);
   const port = def?.outputs[0];
   const value = node && port ? res.out.get(node.id)?.[port.id] : undefined;
 
   useEffect(() => {
     eng.current?.show(target ?? "", port?.type ?? null, value);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, target, port?.type]);
 
   return (
     <div ref={host} className="scroll" style={{ overflow: "hidden" }}>
-      <canvas ref={canvas} className="fill" />
-      <div className="hud">
-        {node ? `${def?.title}  ·  ${port?.type}` : ""}
-        {res.err.get(target ?? "") ? `\n⚠ ${res.err.get(target ?? "")}` : ""}
-      </div>
-      {!node && <div className="empty">select a node to preview it</div>}
+      <canvas ref={canvas} className="fill" style={rendererError ? { display: "none" } : undefined} />
+      {!rendererError && (
+        <div className="hud">
+          {node ? `${def?.title}  ·  ${port?.type}` : ""}
+          {res.err.get(target ?? "") ? `\n⚠ ${res.err.get(target ?? "")}` : ""}
+        </div>
+      )}
+      {rendererError ? <div className="empty preview-error">{rendererError}</div> : !node && <div className="empty">select a node to preview it</div>}
     </div>
   );
 }

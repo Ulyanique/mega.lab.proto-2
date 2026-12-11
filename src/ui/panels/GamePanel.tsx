@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
 import { isWorld } from "@/kernel/nodes";
 import { GameEngine, type Hud } from "@/game/engine";
+import { supportsThreeShaderPrecision } from "../webglSupport";
 import { fallbackWorld } from "@/game/defaultWorld";
 import { useDebounced, useResult, useSize } from "../hooks";
 
@@ -15,6 +16,7 @@ export default function GamePanel() {
   const graph = useLab((s) => s.graph);
   const selected = useLab((s) => s.selected);
   const [hud, setHud] = useState<Hud | null>(null);
+  const [rendererError, setRendererError] = useState<string | null>(null);
 
   const worldId = useMemo(() => {
     const sel = graph.nodes.find((n) => n.id === selected && n.type === "world.gen");
@@ -25,13 +27,25 @@ export default function GamePanel() {
   const live = useDebounced(world, 350);
 
   useEffect(() => {
-    if (!canvas.current) return;
-    const e = new GameEngine(canvas.current, setHud);
-    eng.current = e;
-    return () => {
-      e.dispose();
-      eng.current = null;
-    };
+    const element = canvas.current;
+    if (!element) return;
+
+    try {
+      const gl = element.getContext("webgl2", { antialias: true, powerPreference: "high-performance" }) ?? element.getContext("webgl", { antialias: true, powerPreference: "high-performance" });
+      if (!gl || !supportsThreeShaderPrecision(gl)) {
+        window.setTimeout(() => setRendererError("3D game unavailable: this browser does not provide the shader precision required by Three.js."), 0);
+        return;
+      }
+      const engine = new GameEngine(element, gl, setHud);
+      eng.current = engine;
+      return () => {
+        engine.dispose();
+        eng.current = null;
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "unknown renderer error";
+      window.setTimeout(() => setRendererError(`3D game unavailable: ${message}`), 0);
+    }
   }, []);
 
   useEffect(() => {
@@ -44,7 +58,8 @@ export default function GamePanel() {
 
   return (
     <div ref={host} className="scroll" style={{ overflow: "hidden", background: "#000" }}>
-      <canvas ref={canvas} className="fill" />
+      <canvas ref={canvas} className="fill" style={rendererError ? { display: "none" } : undefined} />
+      {rendererError && <div className="empty preview-error">{rendererError}</div>}
       {hud && (
         <div className="hud">
           {`${hud.fps.toFixed(0)} fps · ${hud.chunks} chunks${hud.pending ? ` (+${hud.pending})` : ""}\n`}

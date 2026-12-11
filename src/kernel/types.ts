@@ -92,7 +92,8 @@ export interface WorldSpec {
   flame: FxSpec | null;
   treeDensity: number;
   relicDensity: number;
-  relicScale: number;
+  relicSize: number;
+  relicMinDistance: number;
   campfireRate: number;
   fog: number;
   timeOfDay: number;
@@ -150,6 +151,8 @@ export interface NodeDef {
 export interface GNode {
   id: string;
   type: string;
+  /** Optional pinned implementation identity, distinct from the logical node contract. */
+  implementation?: string;
   x: number;
   y: number;
   params: Params;

@@ -1,6 +1,7 @@
 "use client";
 import { useLab } from "@/store/lab";
-import { NODE_MAP, isFx, isMat, isMesh, isObject3, isScene, isTerrain, isTex, isWorld } from "@/kernel/nodes";
+import { isFx, isMat, isMesh, isObject3, isScene, isTerrain, isTex, isWorld } from "@/kernel/nodes";
+import { groupIdFromNodeType, resolveNodeDefinition } from "@/kernel/groups";
 import type { ParamDef, ParamValue, Value } from "@/kernel/types";
 import { PORT_COLOR, CONTRACT_OF } from "@/kernel/types";
 import { useResult } from "../hooks";
@@ -67,21 +68,24 @@ function summary(v: Value | undefined): string[] {
 export default function InspectorPanel() {
   const graph = useLab((s) => s.graph);
   const selected = useLab((s) => s.selected);
-  const { setParam, removeNodes, setRes } = useLab.getState();
+  const groups = useLab((s) => s.projectDocument.groups);
+  const groupPath = useLab((s) => s.groupPath);
+  const { setParam, removeNodes, setRes, renameGraph, openGroup, closeGroup } = useLab.getState();
   const res = useResult();
   const node = graph.nodes.find((n) => n.id === selected);
-  const def = node && NODE_MAP.get(node.type);
+  const def = node && resolveNodeDefinition(node.type, groups);
 
   if (!node || !def) {
     return (
       <div className="scroll pad">
-        <div className="h2" style={{ paddingLeft: 0 }}>
-          graph
+        <div className="h2" style={{ paddingLeft: 0, display: "flex", alignItems: "center" }}>
+          {groupPath.length ? `group · ${groups.find((item) => item.id === groupPath.at(-1))?.name ?? "unknown"}` : "graph"}
+          {groupPath.length > 0 && <button className="btn sm" style={{ marginLeft: "auto" }} onClick={closeGroup}>back to parent</button>}
         </div>
         <div className="grid-p">
           <div className="row">
             <span className="lbl">name</span>
-            <input className="inp" value={graph.name} onChange={(e) => useLab.setState({ graph: { ...graph, name: e.target.value } })} />
+            <input className="inp" value={graph.name} onChange={(e) => renameGraph(e.target.value)} />
           </div>
           <div className="row">
             <span className="lbl">resolution</span>
@@ -121,6 +125,7 @@ export default function InspectorPanel() {
           </span>
         ))}
         <span className="grow" />
+        {groupIdFromNodeType(node.type) && <button className="btn sm" onClick={() => openGroup(groupIdFromNodeType(node.type)!)}>edit group</button>}
         <button className="btn sm" onClick={() => removeNodes([node.id])}>
           delete
         </button>

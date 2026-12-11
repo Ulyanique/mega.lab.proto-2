@@ -151,32 +151,3 @@ export function scoreSource(s: ScoreInput, now = Date.now()): { score: number; p
   const score = Math.min(100, Object.values(parts).reduce((a, b) => a + b, 0));
   return { score, parts };
 }
-
-export interface ContractManifest {
-  schema: string;
-  id: string;
-  provides: { capability: string; contract: string; entry?: string }[];
-  consumes?: { capability: string; contract: string }[];
-  embed?: string;
-  bridge?: string;
-}
-
-/** Validates (loosely) a `lab.contract.json` file found in a repository root. */
-export function parseContract(raw: unknown): { status: "declared" | "partial" | "none"; manifest: ContractManifest | null } {
-  if (!raw || typeof raw !== "object") return { status: "none", manifest: null };
-  const o = raw as Record<string, unknown>;
-  const provides = Array.isArray(o.provides)
-    ? (o.provides as Record<string, unknown>[])
-        .filter((p) => p && typeof p.capability === "string" && typeof p.contract === "string")
-        .map((p) => ({ capability: String(p.capability), contract: String(p.contract), entry: typeof p.entry === "string" ? p.entry : undefined }))
-    : [];
-  const manifest: ContractManifest = {
-    schema: typeof o.schema === "string" ? o.schema : "lab.contract/1",
-    id: typeof o.id === "string" ? o.id : "unknown",
-    provides,
-    consumes: Array.isArray(o.consumes) ? (o.consumes as ContractManifest["consumes"]) : undefined,
-    embed: typeof o.embed === "string" ? o.embed : undefined,
-    bridge: typeof o.bridge === "string" ? o.bridge : undefined,
-  };
-  return { status: provides.length > 0 && typeof o.schema === "string" ? "declared" : "partial", manifest };
-}

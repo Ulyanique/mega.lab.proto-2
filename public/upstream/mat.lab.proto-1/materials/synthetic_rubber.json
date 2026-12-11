@@ -1,0 +1,193 @@
+{
+  "schema": "procmat/1",
+  "id": "synthetic_rubber",
+  "name": "Резина",
+  "category": "Синтетика",
+  "phys": {
+    "relief": 0.05,
+    "displacement": 0,
+    "autoAO": 0.8,
+    "tiling": 1,
+    "ior": 1.5,
+    "transmission": 0,
+    "thickness": 0,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 0,
+    "clearcoatRoughness": 0.1,
+    "sheen": 0,
+    "sheenRoughness": 0.5,
+    "sheenColor": "#ffffff",
+    "specular": 1,
+    "iridescence": 0,
+    "iridescenceIOR": 1.3,
+    "iridescenceThicknessMax": 400,
+    "anisotropy": 0,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "grain",
+      "type": "grain",
+      "params": {
+        "res": 1024,
+        "seed": 3
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "noise",
+      "type": "noise",
+      "params": {
+        "scaleX": 40,
+        "scaleY": 40,
+        "octaves": 5,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 4
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 192
+    },
+    {
+      "id": "scuffs",
+      "type": "scratches",
+      "params": {
+        "density": 10,
+        "lines": 2,
+        "length": 0.6,
+        "width": 0.004,
+        "angle": 0,
+        "spread": 360,
+        "seed": 3
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 452
+    },
+    {
+      "id": "tone",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "noise"
+        },
+        "b": {
+          "node": "grain"
+        },
+        "fac": 0.3
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "rubber",
+      "type": "ramp",
+      "params": {
+        "interp": 1,
+        "stops": [
+          {
+            "pos": 0,
+            "color": "#0b0b0c"
+          },
+          {
+            "pos": 1,
+            "color": "#222224"
+          }
+        ]
+      },
+      "inputs": {
+        "t": {
+          "node": "tone"
+        }
+      },
+      "x": 562,
+      "y": 20
+    },
+    {
+      "id": "r0",
+      "type": "levels",
+      "params": {
+        "inMin": 0.3,
+        "inMax": 0.7,
+        "gamma": 1,
+        "outMin": 0.72,
+        "outMax": 0.92,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "noise"
+        }
+      },
+      "x": 296,
+      "y": 214
+    },
+    {
+      "id": "rough",
+      "type": "mix",
+      "params": {
+        "mode": 5,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "r0"
+        },
+        "b": {
+          "node": "scuffs"
+        },
+        "fac": 0.2
+      },
+      "x": 562,
+      "y": 210
+    },
+    {
+      "id": "height",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "noise"
+        },
+        "b": {
+          "node": "grain"
+        },
+        "fac": 0.3
+      },
+      "x": 296,
+      "y": 452
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": {
+          "node": "rubber"
+        },
+        "roughness": {
+          "node": "rough"
+        },
+        "height": {
+          "node": "height"
+        }
+      },
+      "x": 828,
+      "y": 20
+    }
+  ]
+}

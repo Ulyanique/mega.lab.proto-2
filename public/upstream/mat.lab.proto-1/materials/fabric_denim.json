@@ -1,0 +1,250 @@
+{
+  "schema": "procmat/1",
+  "id": "fabric_denim",
+  "name": "Джинса",
+  "category": "Ткани",
+  "phys": {
+    "relief": 0.18,
+    "displacement": 0,
+    "autoAO": 1,
+    "tiling": 1,
+    "ior": 1.5,
+    "transmission": 0,
+    "thickness": 0,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 0,
+    "clearcoatRoughness": 0.1,
+    "sheen": 0.35,
+    "sheenRoughness": 0.6,
+    "sheenColor": "#8aa0c8",
+    "specular": 1,
+    "iridescence": 0,
+    "iridescenceIOR": 1.3,
+    "iridescenceThicknessMax": 400,
+    "anisotropy": 0,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "twill",
+      "type": "weave",
+      "params": {
+        "n": 64,
+        "pattern": 1,
+        "round": 0.7,
+        "seed": 8
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "fibers",
+      "type": "noise",
+      "params": {
+        "scaleX": 200,
+        "scaleY": 200,
+        "octaves": 3,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 2
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 280
+    },
+    {
+      "id": "wear",
+      "type": "noise",
+      "params": {
+        "scaleX": 5,
+        "scaleY": 5,
+        "octaves": 5,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 9
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 540
+    },
+    {
+      "id": "weftamount",
+      "type": "levels",
+      "params": {
+        "inMin": 0,
+        "inMax": 1,
+        "gamma": 1,
+        "outMin": 0,
+        "outMax": 0.45,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "twill",
+          "out": "top"
+        }
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "warpweft",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": "#1b3868",
+        "b": "#a3b6d2",
+        "fac": {
+          "node": "weftamount"
+        }
+      },
+      "x": 562,
+      "y": 20
+    },
+    {
+      "id": "threadvar",
+      "type": "levels",
+      "params": {
+        "inMin": 0,
+        "inMax": 1,
+        "gamma": 1,
+        "outMin": 0.85,
+        "outMax": 1.12,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "twill",
+          "out": "thread"
+        }
+      },
+      "x": 296,
+      "y": 258
+    },
+    {
+      "id": "multhread",
+      "type": "mix",
+      "params": {
+        "mode": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "warpweft"
+        },
+        "b": {
+          "node": "threadvar"
+        },
+        "fac": 1
+      },
+      "x": 828,
+      "y": 20
+    },
+    {
+      "id": "wearmask",
+      "type": "levels",
+      "params": {
+        "inMin": 0.45,
+        "inMax": 0.75,
+        "gamma": 1,
+        "outMin": 0,
+        "outMax": 0.45,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "wear"
+        }
+      },
+      "x": 296,
+      "y": 496
+    },
+    {
+      "id": "faded",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "multhread"
+        },
+        "b": "#6f8bb6",
+        "fac": {
+          "node": "wearmask"
+        }
+      },
+      "x": 1094,
+      "y": 20
+    },
+    {
+      "id": "fibermix",
+      "type": "mix",
+      "params": {
+        "mode": 9,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "faded"
+        },
+        "b": {
+          "node": "fibers"
+        },
+        "fac": 0.15
+      },
+      "x": 1360,
+      "y": 20
+    },
+    {
+      "id": "ao",
+      "type": "levels",
+      "params": {
+        "inMin": 0,
+        "inMax": 1,
+        "gamma": 1,
+        "outMin": 0.5,
+        "outMax": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "twill",
+          "out": "ao"
+        }
+      },
+      "x": 296,
+      "y": 734
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": {
+          "node": "fibermix"
+        },
+        "roughness": 1,
+        "height": {
+          "node": "twill",
+          "out": "height"
+        },
+        "ao": {
+          "node": "ao"
+        }
+      },
+      "x": 1626,
+      "y": 20
+    }
+  ]
+}

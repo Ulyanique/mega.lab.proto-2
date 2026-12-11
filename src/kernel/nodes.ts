@@ -5,6 +5,8 @@ import { BEARINGS, SIZES, STANDARDS, buildPart } from "./parts";
 import { FX_NAMES, FX_PRESETS } from "./fx";
 import { DEFAULT_TERRAIN } from "./terrain";
 import { procmatToMaterial, type ProcmatDoc } from "./procmat";
+import { buildCatalogPart, PART_IDS } from "./upstream/parts-lab-4/adapter";
+import type { Quality } from "./upstream/parts-lab-4/engine/build";
 import type { FxSpec, MaterialSpec, MeshSpec, NodeDef, ObjectSpec, ParamDef, Params, PortDef, PortType, SceneSpec, TerrainSpec, Tex, Value, WorldSpec } from "./types";
 
 // ---------- helpers ----------
@@ -13,6 +15,7 @@ const I = (id: string, label: string, def: number, min: number, max: number, ext
 const E = (id: string, label: string, options: string[], def?: string, extra: Partial<ParamDef> = {}): ParamDef => ({ id, label, kind: "enum", def: def ?? options[0], options, ...extra });
 const C = (id: string, label: string, def: string): ParamDef => ({ id, label, kind: "color", def });
 const B = (id: string, label: string, def: boolean): ParamDef => ({ id, label, kind: "bool", def });
+const T = (id: string, label: string, def: string): ParamDef => ({ id, label, kind: "text", def });
 const port = (id: string, label: string, type: PortType, multi?: boolean): PortDef => ({ id, label, type, multi });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -468,6 +471,20 @@ export const NODES: NodeDef[] = [
     ],
     run: ({ p }) => ({ out: buildPart(p) }),
   },
+  {
+    type: "part.catalog",
+    title: "Catalog Part",
+    cat: "Parts",
+    origin: "parts.lab.proto-4",
+    inputs: [],
+    outputs: [port("out", "mesh", "mesh")],
+    params: [
+      E("partId", "catalog part", [...PART_IDS], "iso4017"),
+      T("overrides", "parameter overrides JSON", "{}"),
+      E("quality", "mesh quality", ["draft", "standard", "fine"], "draft"),
+    ],
+    run: ({ p }) => ({ out: buildCatalogPart(s(p, "partId"), s(p, "overrides"), s(p, "quality") as Quality) }),
+  },
 
   // ===== objects =====
   {
@@ -618,7 +635,8 @@ export const NODES: NodeDef[] = [
     params: [
       F("treeDensity", "trees", 1, 0, 3, 0.05),
       F("relicDensity", "relics", 0.35, 0, 1, 0.01),
-      F("relicScale", "relic scale m/mm", 0.12, 0.02, 0.5, 0.01),
+      F("relicSize", "relic size m", 1.2, 0.1, 4, 0.1),
+      F("relicMinDistance", "relic min distance m", 14, 0, 100, 1),
       F("campfireRate", "campfires", 0.12, 0, 1, 0.01),
       F("fog", "fog", 0.55, 0, 2, 0.01),
       F("timeOfDay", "time of day h", 10, 0, 24, 0.1),
@@ -639,7 +657,8 @@ export const NODES: NodeDef[] = [
         flame: isFx(inp.flame) ? inp.flame : null,
         treeDensity: n(p, "treeDensity"),
         relicDensity: n(p, "relicDensity"),
-        relicScale: n(p, "relicScale"),
+        relicSize: Number.isFinite(Number(p.relicSize)) && Number(p.relicSize) > 0 ? n(p, "relicSize") : 1.2,
+        relicMinDistance: Number.isFinite(Number(p.relicMinDistance)) ? Math.max(0, n(p, "relicMinDistance")) : 14,
         campfireRate: n(p, "campfireRate"),
         fog: n(p, "fog"),
         timeOfDay: n(p, "timeOfDay"),

@@ -1,0 +1,81 @@
+{
+  "schema": "procmat/1",
+  "id": "liquid_oil",
+  "name": "Нефть с радужной плёнкой",
+  "category": "Стекло и жидкости",
+  "phys": {
+    "relief": 0.01,
+    "displacement": 0,
+    "autoAO": 0.5,
+    "tiling": 1,
+    "ior": 1.5,
+    "transmission": 0,
+    "thickness": 0,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 1,
+    "clearcoatRoughness": 0.02,
+    "sheen": 0,
+    "sheenRoughness": 0.5,
+    "sheenColor": "#ffffff",
+    "specular": 1,
+    "iridescence": 1,
+    "iridescenceIOR": 1.6,
+    "iridescenceThicknessMax": 800,
+    "anisotropy": 0,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "swirlwarp",
+      "type": "warp",
+      "params": {
+        "scaleX": 2,
+        "scaleY": 2,
+        "octaves": 4,
+        "strength": 0.2,
+        "seed": 7
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "flow",
+      "type": "noise",
+      "params": {
+        "scaleX": 3,
+        "scaleY": 3,
+        "octaves": 5,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 3
+      },
+      "inputs": {
+        "uv": {
+          "node": "swirlwarp"
+        }
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": "#050506",
+        "roughness": 0.05,
+        "metalness": 0,
+        "height": {
+          "node": "flow"
+        }
+      },
+      "x": 562,
+      "y": 20
+    }
+  ]
+}
