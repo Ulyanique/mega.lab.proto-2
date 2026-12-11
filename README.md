@@ -42,7 +42,7 @@ Environment (all optional):
 ## Architecture
 
 ```
-src/kernel      contracts, portable value codecs, noise, textures, ISO parts, FX, terrain, node registry, evaluator
+src/kernel      contracts, portable project/value codecs, noise, textures, ISO parts, FX, terrain, node registry, evaluator
 src/game        infinite world: chunks, splat material, props, sky, player
 src/store       zustand: graph, dock layout, workspaces, projects (persisted in Postgres + localStorage)
 src/ui          shell, dock, palette, panels (nodes, 3D, image, game, inspector, library, sources, embed)

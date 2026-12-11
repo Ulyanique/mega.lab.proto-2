@@ -151,6 +151,8 @@ export interface NodeDef {
 export interface GNode {
   id: string;
   type: string;
+  /** Optional pinned implementation identity, distinct from the logical node contract. */
+  implementation?: string;
   x: number;
   y: number;
   params: Params;

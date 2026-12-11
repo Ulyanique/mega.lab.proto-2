@@ -5,6 +5,7 @@ import { canConnect } from "@/kernel/types";
 import { NODE_MAP, defaultParams } from "@/kernel/nodes";
 import { evaluate, scheduleEvaluate } from "@/kernel/runtime";
 import { starterGraph } from "@/kernel/defaultGraph";
+import { createProject, entryGraph, migrateProject, type ProjectDocument } from "@/kernel/project";
 import { PANELS, builtinWorkspaces, migrateDefaultWorldDock, removeLeaf, setPanel, setRatio, splitLeaf, swapPanels, uid, type Dock, type PanelId, type Workspace } from "./dock";
 
 const VIEWABLE: PortType[] = ["tex", "material", "mesh", "object", "fx", "terrain", "world", "scene"];
@@ -17,6 +18,7 @@ interface ProjectMeta {
 
 interface LabState {
   graph: Graph;
+  projectDocument: ProjectDocument;
   selected: string | null;
   viewTarget: string | null;
   imageTarget: string | null;
@@ -41,6 +43,7 @@ interface LabState {
   setParam: (id: string, key: string, value: ParamValue) => void;
   setRes: (res: number) => void;
   loadGraph: (g: Graph, projectId?: string) => void;
+  loadProjectDocument: (raw: unknown, projectId?: string) => void;
   select: (id: string | null) => void;
   // projects
   saveProject: (name?: string) => Promise<void>;
@@ -100,14 +103,19 @@ function targetsFor(graph: Graph, id: string | null, prev: { v: string | null; i
 
 export const useLab = create<LabState>((set, get) => {
   const commit = (graph: Graph, evaluateNow = true, persist = true) => {
-    set({ graph });
+    const s = get();
+    const current = s.projectDocument;
+    const graphs = current.graphs.map((item) => item.id === current.application.entryGraphId ? { ...item, graph } : item);
+    const projectDocument = { ...current, name: graph.name || current.name, graphs };
+    set({ graph, projectDocument });
     if (evaluateNow) scheduleEvaluate(graph);
     if (persist) {
-      LS.set("lab.graph", graph);
+      LS.set("lab.graph", graph); // legacy recovery path
+      LS.set("lab.projectDocument", projectDocument);
       if (saveTimer) clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
-        const s = get();
-        void putDoc("project", s.projectId, s.graph.name, s.graph);
+        const latest = get();
+        void putDoc("project", latest.projectId, latest.projectDocument.name, latest.projectDocument);
       }, 1500);
     }
   };
@@ -129,6 +137,7 @@ export const useLab = create<LabState>((set, get) => {
 
   return {
     graph: starterGraph(),
+    projectDocument: createProject(starterGraph()),
     selected: null,
     viewTarget: "scene",
     imageTarget: "pbr",
@@ -159,18 +168,35 @@ export const useLab = create<LabState>((set, get) => {
       LS.set("lab.ws.layoutVersion", 2);
       let custom: Workspace[] = [];
       let projects: ProjectMeta[] = [];
-      let graph: Graph | null = null;
+      let projectDocument: ProjectDocument | null = null;
       const projectId = LS.get<string>("lab.project", "default");
       try {
         const [w, p] = await Promise.all([fetch("/api/store/workspace").then((r) => r.json()), fetch("/api/store/project").then((r) => r.json())]);
         custom = ((w.items ?? []) as { id: string; name: string; data: Dock }[]).map((x) => ({ id: x.id, name: x.name, dock: x.data }));
-        const items = (p.items ?? []) as { id: string; name: string; data: Graph }[];
+        const items = (p.items ?? []) as { id: string; name: string; data: unknown }[];
         projects = items.map((x) => ({ id: x.id, name: x.name }));
-        graph = items.find((x) => x.id === projectId)?.data ?? null;
+        const saved = items.find((x) => x.id === projectId);
+        if (saved) projectDocument = migrateProject(saved.data, { id: saved.id, name: saved.name });
       } catch {
-        /* offline */
+        /* offline or an older graph-only project; local recovery below */
       }
-      graph = graph ?? LS.get<Graph | null>("lab.graph", null) ?? starterGraph();
+      if (!projectDocument) {
+        const local = LS.get<unknown>("lab.projectDocument", null);
+        if (local) {
+          try {
+            projectDocument = migrateProject(local, { id: projectId });
+          } catch {
+            projectDocument = null;
+          }
+        }
+      }
+      if (!projectDocument) {
+        const legacyGraph = LS.get<Graph | null>("lab.graph", null);
+        projectDocument = migrateProject(legacyGraph ?? starterGraph(), { id: projectId });
+      }
+      const graph = entryGraph(projectDocument);
+      if (!projects.some((p) => p.id === projectId)) projects = [...projects, { id: projectId, name: projectDocument.name }];
+      LS.set("lab.projectDocument", projectDocument);
       const wsId = LS.get<string>("lab.ws", "lab");
       const workspaces = [...builtins, ...custom];
       const cur = workspaces.find((x) => x.id === wsId) ?? workspaces[0];
@@ -178,7 +204,7 @@ export const useLab = create<LabState>((set, get) => {
       const focusedTargets = initialSelection
         ? targetsFor(graph, initialSelection, { v: get().viewTarget, i: get().imageTarget })
         : {};
-      set({ graph, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, selected: initialSelection, ...focusedTargets, hydrated: true });
+      set({ graph, projectDocument, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, selected: initialSelection, ...focusedTargets, hydrated: true });
       evaluate(graph);
     },
 
@@ -265,14 +291,30 @@ export const useLab = create<LabState>((set, get) => {
     },
 
     loadGraph: (g, projectId) => {
-      if (projectId) {
-        set({ projectId });
-        LS.set("lab.project", projectId);
-      }
-      set({ selected: null, viewTarget: null, imageTarget: null });
+      const id = projectId ?? get().projectId;
+      const projectDocument = createProject(g, id, g.name);
+      set({ projectId: id, projectDocument, selected: null, viewTarget: null, imageTarget: null });
+      LS.set("lab.project", id);
       commit(g);
       const first = g.nodes.find((n) => n.type === "out.scene") ?? g.nodes[0];
       if (first) get().select(first.id);
+    },
+
+    loadProjectDocument: (raw, projectId) => {
+      try {
+        const projectDocument = migrateProject(raw, projectId ? { id: projectId } : {});
+        const id = projectId ?? projectDocument.id;
+        const normalized = { ...projectDocument, id };
+        const graph = entryGraph(normalized);
+        set({ projectId: id, projectDocument: normalized, selected: null, viewTarget: null, imageTarget: null });
+        LS.set("lab.project", id);
+        commit(graph);
+        set((state) => ({ projects: state.projects.some((p) => p.id === id) ? state.projects.map((p) => p.id === id ? { ...p, name: normalized.name } : p) : [...state.projects, { id, name: normalized.name }] }));
+        const first = graph.nodes.find((n) => n.type === "out.scene") ?? graph.nodes[0];
+        if (first) get().select(first.id);
+      } catch (error) {
+        get().say(error instanceof Error ? error.message : "invalid project document");
+      }
     },
 
     select: (id) => {
@@ -282,21 +324,23 @@ export const useLab = create<LabState>((set, get) => {
 
     saveProject: async (name) => {
       const s = get();
-      const nm = name ?? s.graph.name;
-      const id = name && name !== s.graph.name ? `p-${uid()}` : s.projectId;
+      const nm = name ?? s.projectDocument.name;
+      const id = name && name !== s.projectDocument.name ? `p-${uid()}` : s.projectId;
       const graph = { ...s.graph, name: nm };
-      set({ graph, projectId: id, projects: s.projects.some((p) => p.id === id) ? s.projects.map((p) => (p.id === id ? { ...p, name: nm } : p)) : [...s.projects, { id, name: nm }] });
+      const projectDocument = { ...s.projectDocument, id, name: nm, graphs: s.projectDocument.graphs.map((item) => item.id === s.projectDocument.application.entryGraphId ? { ...item, graph } : item) };
+      set({ graph, projectDocument, projectId: id, projects: s.projects.some((p) => p.id === id) ? s.projects.map((p) => (p.id === id ? { ...p, name: nm } : p)) : [...s.projects, { id, name: nm }] });
       LS.set("lab.project", id);
       LS.set("lab.graph", graph);
-      await putDoc("project", id, nm, graph);
+      LS.set("lab.projectDocument", projectDocument);
+      await putDoc("project", id, nm, projectDocument);
       get().say(`saved “${nm}”`);
     },
 
     openProject: async (id) => {
       try {
         const r = await fetch("/api/store/project").then((x) => x.json());
-        const hit = (r.items as { id: string; data: Graph }[]).find((x) => x.id === id);
-        if (hit) get().loadGraph(hit.data, id);
+        const hit = (r.items as { id: string; data: unknown }[]).find((x) => x.id === id);
+        if (hit) get().loadProjectDocument(hit.data, id);
       } catch {
         get().say("could not open project");
       }

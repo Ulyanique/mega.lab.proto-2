@@ -23,6 +23,12 @@ when the producer's contract fits the consumer's.
 
 The codec validates the envelope and checks binary byte counts, attribute dimensions, triangle indices and finite scalar values. Round-trip tests cover all ten current graph port types. It is a value-transfer format, not a project/plugin installer or permission to execute code.
 
+## Project documents
+
+`schemas/lab.project.schema.json` and `src/kernel/project.ts` define the first `lab.project/1` application-document format. It wraps graphs and reserves versioned fields for application entry/template, group definitions, module revision pins, per-capability implementation choices, asset references, settings and optional presentation metadata. `migrateProject` accepts legacy graph-only saves and imports as a one-graph project; project JSON export/import uses the envelope. Validation checks graph references and duplicate IDs as well as the JSON Schema.
+
+This is the portable document foundation, not a claim that every project feature is implemented: the current editor still operates on the entry graph only; group execution, external module installation, asset packaging and project-specific views remain roadmap work.
+
 Planned: `audio/1`, `film/1`, `image/1`, `graph/1`, `terrain/2` (spherical), `lab.bridge/1` (see ROADMAP).
 
 ## Joining the lab: `lab.contract.json`

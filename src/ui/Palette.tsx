@@ -4,8 +4,8 @@ import { useLab } from "@/store/lab";
 import { PANELS, leaves } from "@/store/dock";
 import { NODES } from "@/kernel/nodes";
 import { focus } from "./Dock";
-import type { Graph } from "@/kernel/types";
 import { starterGraph } from "@/kernel/defaultGraph";
+import { uid } from "@/store/dock";
 
 interface Cmd {
   id: string;
@@ -77,7 +77,7 @@ export default function Palette() {
       id: "pj-saveas",
       label: "Project: save as …",
       run: async () => {
-        const n = window.prompt("Project name", st.graph.name);
+        const n = window.prompt("Project name", st.projectDocument.name);
         if (n) await st.saveProject(n);
       },
     });
@@ -85,13 +85,15 @@ export default function Palette() {
     list.push({ id: "pj-new", label: "Project: new from starter", run: () => st.loadGraph(starterGraph()) });
     list.push({
       id: "pj-export",
-      label: "Project: export graph JSON",
+      label: "Project: export project bundle",
       run: () => {
-        const blob = new Blob([JSON.stringify(st.graph, null, 1)], { type: "application/json" });
+        const blob = new Blob([JSON.stringify(st.projectDocument, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `${st.graph.name || "graph"}.lab.json`;
+        a.href = url;
+        a.download = `${st.projectDocument.name || "project"}.labproj.json`;
         a.click();
+        URL.revokeObjectURL(url);
       },
     });
     list.push({ id: "pj-import", label: "Project: import graph JSON …", run: () => document.getElementById("graph-import-file")?.click() });
@@ -115,11 +117,10 @@ export default function Palette() {
   const onImport = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const g = JSON.parse(await f.text()) as Graph;
-      if (!Array.isArray(g.nodes) || !Array.isArray(g.edges)) throw new Error("not a graph");
-      useLab.getState().loadGraph({ name: g.name ?? "imported", res: g.res ?? 256, nodes: g.nodes, edges: g.edges });
+      const project = JSON.parse(await f.text()) as unknown;
+      useLab.getState().loadProjectDocument(project, `p-${uid()}`);
     } catch {
-      useLab.getState().say("invalid graph file");
+      useLab.getState().say("invalid project file");
     }
   };
 
