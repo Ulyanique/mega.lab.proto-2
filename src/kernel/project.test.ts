@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createProject, entryGraph, migrateProject, validateProject } from "./project";
+import { createProject, entryGraph, migrateProject, validateProject, type GroupDefinition } from "./project";
 import type { Graph } from "./types";
 
 const graph: Graph = {
@@ -37,4 +37,18 @@ test("project validation rejects broken entry points, duplicate IDs, and danglin
   assert.throws(() => validateProject({ ...project, graphs: [...project.graphs, project.graphs[0]] }), /duplicate graph id/);
   const dangling = { ...project, graphs: [{ ...project.graphs[0], graph: { ...graph, edges: [{ id: "e1", from: "missing", fromPort: "out", to: "n1", toPort: "in" }] } }] };
   assert.throws(() => validateProject(dangling), /references a missing node/);
+});
+
+test("project validation rejects recursive or unresolved group references", () => {
+  const project = createProject({ ...graph, nodes: [], edges: [] }, "groups");
+  const recursive: GroupDefinition = {
+    id: "self",
+    name: "Recursive",
+    inputs: [],
+    outputs: [],
+    graph: { name: "inside", res: 128, nodes: [{ id: "again", type: "group:self", x: 0, y: 0, params: {} }], edges: [] },
+  };
+  assert.throws(() => validateProject({ ...project, groups: [recursive] }), /recursive group definition/);
+  const unresolved = { ...project, graphs: [{ id: "main", graph: { ...project.graphs[0].graph, nodes: [{ id: "missing", type: "group:absent", x: 0, y: 0, params: {} }] } }] };
+  assert.throws(() => validateProject(unresolved), /unknown group definition/);
 });

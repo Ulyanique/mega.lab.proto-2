@@ -32,7 +32,7 @@ Current behavior is still graph-centric: saves persist one `Graph`, node impleme
 - ☐ Separate logical node capability/port contract from implementation identity. Allow multiple implementations (e.g. water/fire algorithms and sound generators) to coexist; present compatible choices and pin the selected implementation per project/node. Never silently substitute a different implementation when a pin cannot resolve.
 - ☐ Define project templates as editable starter bundles of graphs, module choices, settings, entry points and optional app presentation—not as separate hard-coded application kinds. Support multiple graphs/programs within one project.
 - ☐ Let projects provide a distinct visual style, navigation and project-specific views through declarative host descriptors or isolated extension APIs; add an expand/maximize app view that fills the host window and returns to the editor while preserving state. Keep host accessibility and security constraints authoritative.
-- ☐ Implement group nodes as reusable nested graphs with explicit typed input/output interfaces, per-instance parameters, stable references, evaluation semantics, and promote/ungroup operations.
+- ◐ Groups can be created from Ctrl/⌘-selected nodes, expose inferred typed boundary ports, persist once in the project, be inserted from the palette, and opened by double-click for nested editing. The evaluator recursively flattens groups into an ephemeral graph; project validation rejects unresolved/recursive group references. Remaining: custom interface editing, ungroup/inline, group definition management/deletion, and stress/performance tests for very deep/large compositions.
 - ☐ Add a shared contextual action registry for the searchable palette, canvas/node/edge/panel context menus and keyboard shortcuts. It must support inserting any available compatible node at arbitrary positions and insertion between selected nodes, plus standard graph actions, with accessible keyboard navigation.
 - ☐ Test large composed graphs, unresolved module pins, missing group definitions, schema migrations, and compatibility between implementations before making installable external plugins executable.
 
@@ -71,7 +71,7 @@ Current behavior is still graph-centric: saves persist one `Graph`, node impleme
 
 ## 4 · Lab / editor
 
-- ☐ Undo/redo, copy/paste, multi-select & box-select, node groups (sub-graphs exposed as new nodes), comments/frames, minimap.
+- ◐ Ctrl/⌘-click multi-select and reusable node groups are implemented; ☐ box-select, undo/redo, copy/paste, comments/frames, and minimap remain.
 - ☐ Drag-to-dock (drop on panel edges), tab groups, floating panels, per-workspace graph focus, multi-monitor detach.
 - ☐ Image mode: layers, brush, 2D compositor; texture baking to PNG sets (albedo/normal/ORM) and glTF export of parts/scenes; STL/STEP export for parts (`parts.lab` scripts).
 - ☐ **Machine builder**: assemblies with mates/joints, kinematics, BOM and mass properties; consumes `part.iso` instances.

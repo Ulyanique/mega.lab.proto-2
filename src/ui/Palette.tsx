@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
 import { PANELS, leaves } from "@/store/dock";
 import { NODES } from "@/kernel/nodes";
+import { groupNodeType } from "@/kernel/groups";
 import { focus } from "./Dock";
 import { starterGraph } from "@/kernel/defaultGraph";
 import { uid } from "@/store/dock";
@@ -114,6 +115,24 @@ export default function Palette() {
       hint: st.graphId === st.projectDocument.application.entryGraphId ? "current entry" : "",
       run: () => useLab.getState().setEntryGraph(useLab.getState().graphId),
     });
+    if (st.selectedNodes.length > 0) {
+      list.push({
+        id: "group-create",
+        label: `Group: create from ${st.selectedNodes.length} selected node${st.selectedNodes.length === 1 ? "" : "s"}…`,
+        run: () => {
+          const current = useLab.getState();
+          const n = window.prompt("Group name", "Reusable group");
+          if (n) current.createGroupFromNodes(current.selectedNodes, n);
+        },
+      });
+    }
+    if (st.groupPath.length > 0) list.push({ id: "group-close", label: "Group: return to parent graph", run: () => useLab.getState().closeGroup() });
+    st.projectDocument.groups.forEach((group) => list.push({
+      id: `group-add-${group.id}`,
+      label: `Add node: ${group.name}`,
+      hint: "Group · current project",
+      run: () => void useLab.getState().addNode(groupNodeType(group.id), 120 + Math.random() * 200, 120 + Math.random() * 200),
+    }));
     if (st.projectDocument.graphs.length > 1) {
       list.push({
         id: "gr-delete",
@@ -150,7 +169,7 @@ export default function Palette() {
     );
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.workspaces, s.projects, s.graph.res, s.graphId, s.projectDocument, s.palette]);
+  }, [s.workspaces, s.projects, s.graph.res, s.graphId, s.projectDocument, s.selectedNodes, s.groupPath, s.palette]);
 
   const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = cmds.filter((c) => toks.every((t) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(t))).slice(0, 60);

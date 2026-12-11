@@ -72,110 +72,7 @@
             "minLength": 1
           },
           "graph": {
-            "type": "object",
-            "required": [
-              "name",
-              "res",
-              "nodes",
-              "edges"
-            ],
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "res": {
-                "type": "integer",
-                "minimum": 16,
-                "maximum": 4096
-              },
-              "nodes": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "id",
-                    "type",
-                    "x",
-                    "y",
-                    "params"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "type": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "implementation": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "x": {
-                      "type": "number"
-                    },
-                    "y": {
-                      "type": "number"
-                    },
-                    "params": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "anyOf": [
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "boolean"
-                          }
-                        ]
-                      }
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              },
-              "edges": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "id",
-                    "from",
-                    "fromPort",
-                    "to",
-                    "toPort"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "from": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "fromPort": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "to": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "toPort": {
-                      "type": "string",
-                      "minLength": 1
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            },
-            "additionalProperties": false
+            "$ref": "#/$defs/graph"
           }
         },
         "additionalProperties": false
@@ -184,7 +81,99 @@
     "groups": {
       "type": "array",
       "items": {
-        "type": "object"
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "inputs",
+          "outputs",
+          "graph"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "label",
+                "type",
+                "targetNodeId",
+                "targetPort"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "$ref": "#/$defs/portType"
+                },
+                "multi": {
+                  "type": "boolean"
+                },
+                "targetNodeId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "targetPort": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "label",
+                "type",
+                "sourceNodeId",
+                "sourcePort"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "$ref": "#/$defs/portType"
+                },
+                "sourceNodeId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourcePort": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "graph": {
+            "$ref": "#/$defs/graph"
+          }
+        },
+        "additionalProperties": false
       }
     },
     "modules": {
@@ -296,5 +285,127 @@
       "additionalProperties": true
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "portType": {
+      "enum": [
+        "number",
+        "color",
+        "tex",
+        "material",
+        "mesh",
+        "object",
+        "fx",
+        "terrain",
+        "world",
+        "scene"
+      ]
+    },
+    "graph": {
+      "type": "object",
+      "required": [
+        "name",
+        "res",
+        "nodes",
+        "edges"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "res": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "x",
+              "y",
+              "params"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "implementation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "from",
+              "fromPort",
+              "to",
+              "toPort"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fromPort": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              },
+              "toPort": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
 }

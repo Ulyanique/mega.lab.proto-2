@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
-import { NODE_MAP } from "@/kernel/nodes";
+import { resolveNodeDefinition } from "@/kernel/groups";
 import { ViewEngine } from "../viewEngine";
 import { supportsThreeShaderPrecision } from "../webglSupport";
 import { useResult, useSize } from "../hooks";
@@ -15,6 +15,7 @@ export default function ViewportPanel() {
   const res = useResult();
   const target = useLab((s) => s.viewTarget);
   const graph = useLab((s) => s.graph);
+  const groups = useLab((s) => s.projectDocument.groups);
 
   useEffect(() => {
     const element = canvas.current;
@@ -45,7 +46,7 @@ export default function ViewportPanel() {
   }, [size]);
 
   const node = graph.nodes.find((n) => n.id === target);
-  const def = node && NODE_MAP.get(node.type);
+  const def = node && resolveNodeDefinition(node.type, groups);
   const port = def?.outputs[0];
   const value = node && port ? res.out.get(node.id)?.[port.id] : undefined;
 

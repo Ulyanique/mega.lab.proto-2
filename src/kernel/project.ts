@@ -1,10 +1,36 @@
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import schema from "../../schemas/lab.project.schema.json";
-import type { Graph } from "./types";
+import { canConnect, type Graph } from "./types";
+import { resolveNodeDefinition } from "./groups";
 
 export interface ProjectGraph {
   id: string;
+  graph: Graph;
+}
+
+export interface GroupInputPort {
+  id: string;
+  label: string;
+  type: import("./types").PortType;
+  multi?: boolean;
+  targetNodeId: string;
+  targetPort: string;
+}
+
+export interface GroupOutputPort {
+  id: string;
+  label: string;
+  type: import("./types").PortType;
+  sourceNodeId: string;
+  sourcePort: string;
+}
+
+export interface GroupDefinition {
+  id: string;
+  name: string;
+  inputs: GroupInputPort[];
+  outputs: GroupOutputPort[];
   graph: Graph;
 }
 
@@ -32,8 +58,7 @@ export interface ProjectDocument {
   name: string;
   application: { templateId: string | null; entryGraphId: string };
   graphs: ProjectGraph[];
-  /** Definitions are versioned project data; a later group schema will narrow this type. */
-  groups: Record<string, unknown>[];
+  groups: GroupDefinition[];
   modules: ProjectModulePin[];
   /** capability slot -> immutable implementation/module identity */
   implementations: Record<string, string>;
@@ -98,6 +123,81 @@ export function validateProject(raw: unknown): ProjectDocument {
     }
   }
   if (!graphIds.has(project.application.entryGraphId)) throw new Error("project entryGraphId does not reference a graph in this project");
+  const groupMap = new Map<string, GroupDefinition>();
+  for (const group of project.groups) {
+    if (groupMap.has(group.id)) throw new Error(`duplicate group id: ${group.id}`);
+    groupMap.set(group.id, group);
+    requireGraph(group.graph);
+    const nestedNodeIds = new Set<string>();
+    for (const node of group.graph.nodes) {
+      if (nestedNodeIds.has(node.id)) throw new Error(`duplicate node id in group ${group.id}: ${node.id}`);
+      nestedNodeIds.add(node.id);
+    }
+    for (const edge of group.graph.edges) {
+      if (!nestedNodeIds.has(edge.from) || !nestedNodeIds.has(edge.to)) throw new Error(`group ${group.id} edge ${edge.id} references a missing node`);
+    }
+    const inputIds = new Set<string>();
+    for (const input of group.inputs) {
+      if (inputIds.has(input.id)) throw new Error(`duplicate input id in group ${group.id}: ${input.id}`);
+      inputIds.add(input.id);
+      if (!nestedNodeIds.has(input.targetNodeId)) throw new Error(`group ${group.id} input references missing node ${input.targetNodeId}`);
+    }
+    const outputIds = new Set<string>();
+    for (const output of group.outputs) {
+      if (outputIds.has(output.id)) throw new Error(`duplicate output id in group ${group.id}: ${output.id}`);
+      outputIds.add(output.id);
+      if (!nestedNodeIds.has(output.sourceNodeId)) throw new Error(`group ${group.id} output references missing node ${output.sourceNodeId}`);
+    }
+  }
+  const visitedGroups = new Set<string>();
+  const visitingGroups = new Set<string>();
+  const visitGroup = (id: string) => {
+    if (visitingGroups.has(id)) throw new Error(`recursive group definition: ${id}`);
+    if (visitedGroups.has(id)) return;
+    const group = groupMap.get(id);
+    if (!group) throw new Error(`unknown group definition: ${id}`);
+    visitingGroups.add(id);
+    for (const node of group.graph.nodes) {
+      if (node.type.startsWith("group:")) visitGroup(node.type.slice("group:".length));
+    }
+    visitingGroups.delete(id);
+    visitedGroups.add(id);
+  };
+  for (const id of groupMap.keys()) visitGroup(id);
+  const validateGraphPorts = (graph: Graph, label: string) => {
+    const definitions = new Map(graph.nodes.map((node) => [node.id, resolveNodeDefinition(node.type, project.groups)]));
+    for (const edge of graph.edges) {
+      const sourceDef = definitions.get(edge.from);
+      const targetDef = definitions.get(edge.to);
+      if (!sourceDef || !targetDef) continue; // Keep unresolved third-party nodes loadable for offline recovery.
+      const sourcePort = sourceDef.outputs.find((port) => port.id === edge.fromPort);
+      const targetPort = targetDef.inputs.find((port) => port.id === edge.toPort);
+      if (!sourcePort || !targetPort || !canConnect(sourcePort.type, targetPort.type)) {
+        throw new Error(`${label} edge ${edge.id} has incompatible or missing ports`);
+      }
+    }
+  };
+  for (const group of project.groups) {
+    for (const input of group.inputs) {
+      const targetDef = resolveNodeDefinition(group.graph.nodes.find((node) => node.id === input.targetNodeId)?.type ?? "", project.groups);
+      const targetPort = targetDef?.inputs.find((port) => port.id === input.targetPort);
+      if (targetPort && targetPort.type !== input.type) throw new Error(`group ${group.id} input ${input.id} has an incompatible contract`);
+    }
+    for (const output of group.outputs) {
+      const sourceDef = resolveNodeDefinition(group.graph.nodes.find((node) => node.id === output.sourceNodeId)?.type ?? "", project.groups);
+      const sourcePort = sourceDef?.outputs.find((port) => port.id === output.sourcePort);
+      if (sourcePort && sourcePort.type !== output.type) throw new Error(`group ${group.id} output ${output.id} has an incompatible contract`);
+    }
+    validateGraphPorts(group.graph, `group ${group.id}`);
+  }
+  for (const graphItem of project.graphs) {
+    for (const node of graphItem.graph.nodes) {
+      if (node.type.startsWith("group:") && !groupMap.has(node.type.slice("group:".length))) {
+        throw new Error(`unknown group definition: ${node.type.slice("group:".length)}`);
+      }
+    }
+    validateGraphPorts(graphItem.graph, `graph ${graphItem.id}`);
+  }
   const moduleIds = new Set<string>();
   for (const pin of project.modules) {
     if (moduleIds.has(pin.moduleId)) throw new Error(`duplicate module pin: ${pin.moduleId}`);

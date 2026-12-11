@@ -2,10 +2,11 @@
 import { create } from "zustand";
 import type { GEdge, GNode, Graph, ParamValue, PortType } from "@/kernel/types";
 import { canConnect } from "@/kernel/types";
-import { NODE_MAP, defaultParams } from "@/kernel/nodes";
+import { defaultParams } from "@/kernel/nodes";
+import { groupIdFromNodeType, groupNodeType, resolveNodeDefinition } from "@/kernel/groups";
 import { evaluate, scheduleEvaluate } from "@/kernel/runtime";
 import { starterGraph } from "@/kernel/defaultGraph";
-import { createProject, entryGraph, migrateProject, type ProjectDocument } from "@/kernel/project";
+import { createProject, entryGraph, migrateProject, type GroupDefinition, type ProjectDocument } from "@/kernel/project";
 import { PANELS, builtinWorkspaces, migrateDefaultWorldDock, removeLeaf, setPanel, setRatio, splitLeaf, swapPanels, uid, type Dock, type PanelId, type Workspace } from "./dock";
 
 const VIEWABLE: PortType[] = ["tex", "material", "mesh", "object", "fx", "terrain", "world", "scene"];
@@ -19,8 +20,10 @@ interface ProjectMeta {
 interface LabState {
   graph: Graph;
   graphId: string;
+  groupPath: string[];
   projectDocument: ProjectDocument;
   selected: string | null;
+  selectedNodes: string[];
   viewTarget: string | null;
   imageTarget: string | null;
   workspaces: Workspace[];
@@ -39,6 +42,10 @@ interface LabState {
   addNode: (type: string, x: number, y: number) => string;
   moveNode: (id: string, x: number, y: number) => void;
   removeNodes: (ids: string[]) => void;
+  toggleNodeSelection: (id: string) => void;
+  createGroupFromNodes: (ids: string[], name: string) => string | null;
+  openGroup: (groupId: string) => void;
+  closeGroup: () => void;
   connect: (from: string, fromPort: string, to: string, toPort: string) => boolean;
   removeEdge: (id: string) => void;
   setParam: (id: string, key: string, value: ParamValue) => void;
@@ -97,9 +104,9 @@ async function putDoc(kind: "project" | "workspace", id: string, name: string, d
   }
 }
 
-function targetsFor(graph: Graph, id: string | null, prev: { v: string | null; i: string | null }) {
+function targetsFor(graph: Graph, id: string | null, prev: { v: string | null; i: string | null }, groups: ProjectDocument["groups"] = []) {
   const node = graph.nodes.find((n) => n.id === id);
-  const def = node && NODE_MAP.get(node.type);
+  const def = node && resolveNodeDefinition(node.type, groups);
   const t = def?.outputs[0]?.type;
   return {
     viewTarget: t && VIEWABLE.includes(t) ? id : prev.v,
@@ -119,13 +126,17 @@ export const useLab = create<LabState>((set, get) => {
   const commit = (graph: Graph, evaluateNow = true, persist = true) => {
     const s = get();
     const current = s.projectDocument;
-    const found = current.graphs.some((item) => item.id === s.graphId);
-    const graphs = found
-      ? current.graphs.map((item) => item.id === s.graphId ? { ...item, graph } : item)
-      : [...current.graphs, { id: s.graphId, graph }];
-    const projectDocument = { ...current, graphs };
+    const editingGroupId = s.groupPath[s.groupPath.length - 1];
+    const projectDocument = editingGroupId
+      ? { ...current, groups: current.groups.map((group) => group.id === editingGroupId ? { ...group, graph } : group) }
+      : {
+          ...current,
+          graphs: current.graphs.some((item) => item.id === s.graphId)
+            ? current.graphs.map((item) => item.id === s.graphId ? { ...item, graph } : item)
+            : [...current.graphs, { id: s.graphId, graph }],
+        };
     set({ graph, projectDocument });
-    if (evaluateNow) scheduleEvaluate(graph);
+    if (evaluateNow) scheduleEvaluate(graph, 70, get().projectDocument.groups);
     if (persist) {
       LS.set("lab.graph", graph); // legacy recovery path
       LS.set("lab.projectDocument", projectDocument);
@@ -151,8 +162,10 @@ export const useLab = create<LabState>((set, get) => {
   return {
     graph: starterGraph(),
     graphId: "main",
+    groupPath: [],
     projectDocument: createProject(starterGraph()),
     selected: null,
+    selectedNodes: [],
     viewTarget: "scene",
     imageTarget: "pbr",
     workspaces: initialWs,
@@ -220,10 +233,10 @@ export const useLab = create<LabState>((set, get) => {
       const cur = workspaces.find((x) => x.id === wsId) ?? workspaces[0];
       const initialSelection = graph.nodes.find((n) => n.type === "out.scene")?.id ?? graph.nodes[0]?.id ?? null;
       const focusedTargets = initialSelection
-        ? targetsFor(graph, initialSelection, { v: get().viewTarget, i: get().imageTarget })
+        ? targetsFor(graph, initialSelection, { v: get().viewTarget, i: get().imageTarget }, projectDocument.groups)
         : {};
-      set({ graph, graphId, projectDocument, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, selected: initialSelection, ...focusedTargets, hydrated: true });
-      evaluate(graph);
+      set({ graph, graphId, groupPath: [], projectDocument, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, selected: initialSelection, selectedNodes: initialSelection ? [initialSelection] : [], ...focusedTargets, hydrated: true });
+      evaluate(graph, projectDocument.groups);
     },
 
     addNode: (type, x, y) => {
@@ -245,7 +258,113 @@ export const useLab = create<LabState>((set, get) => {
       const g = get().graph;
       const set_ = new Set(ids);
       commit({ ...g, nodes: g.nodes.filter((n) => !set_.has(n.id)), edges: g.edges.filter((e) => !set_.has(e.from) && !set_.has(e.to)) });
-      if (get().selected && set_.has(get().selected!)) set({ selected: null });
+      const selectedNodes = get().selectedNodes.filter((id) => !set_.has(id));
+      const selected = selectedNodes.at(-1) ?? null;
+      set({ selected, selectedNodes, ...targetsFor(get().graph, selected, { v: get().viewTarget, i: get().imageTarget }, get().projectDocument.groups) });
+    },
+
+    toggleNodeSelection: (id) => {
+      const s = get();
+      if (!s.graph.nodes.some((node) => node.id === id)) return;
+      const selectedNodes = s.selectedNodes.includes(id) ? s.selectedNodes.filter((item) => item !== id) : [...s.selectedNodes, id];
+      const selected = selectedNodes.at(-1) ?? null;
+      set({ selected, selectedNodes, ...targetsFor(s.graph, selected, { v: s.viewTarget, i: s.imageTarget }, s.projectDocument.groups) });
+    },
+
+    createGroupFromNodes: (ids, name) => {
+      const s = get();
+      const selectedIds = new Set(ids.filter((id) => s.graph.nodes.some((node) => node.id === id)));
+      const nodes = s.graph.nodes.filter((node) => selectedIds.has(node.id));
+      if (!nodes.length) {
+        get().say("select one or more nodes to group");
+        return null;
+      }
+      const definitions = new Map(nodes.map((node) => [node.id, resolveNodeDefinition(node.type, s.projectDocument.groups)]));
+      if ([...definitions.values()].some((def) => !def)) {
+        get().say("cannot group unresolved nodes");
+        return null;
+      }
+      const groupId = `group-${uid()}`;
+      const title = name.trim() || "Group";
+      const minX = Math.min(...nodes.map((node) => node.x));
+      const minY = Math.min(...nodes.map((node) => node.y));
+      const groupInputs: GroupDefinition["inputs"] = [];
+      const groupOutputs: GroupDefinition["outputs"] = [];
+      const outerEdges: GEdge[] = [];
+      const internalEdges = s.graph.edges.filter((edge) => selectedIds.has(edge.from) && selectedIds.has(edge.to));
+
+      for (const edge of s.graph.edges) {
+        const fromSelected = selectedIds.has(edge.from);
+        const toSelected = selectedIds.has(edge.to);
+        if (!fromSelected && toSelected) {
+          const def = definitions.get(edge.to)!;
+          const targetPort = def.inputs.find((port) => port.id === edge.toPort);
+          if (!targetPort) {
+            get().say("cannot group a node with an invalid input port");
+            return null;
+          }
+          const id = `in${groupInputs.length + 1}`;
+          groupInputs.push({ id, label: targetPort.label, type: targetPort.type, ...(targetPort.multi ? { multi: true } : {}), targetNodeId: edge.to, targetPort: edge.toPort });
+          outerEdges.push({ id: `e${uid()}`, from: edge.from, fromPort: edge.fromPort, to: `instance-${groupId}`, toPort: id });
+        } else if (fromSelected && !toSelected) {
+          const def = definitions.get(edge.from)!;
+          const sourcePort = def.outputs.find((port) => port.id === edge.fromPort);
+          if (!sourcePort) {
+            get().say("cannot group a node with an invalid output port");
+            return null;
+          }
+          const id = `out${groupOutputs.length + 1}`;
+          groupOutputs.push({ id, label: sourcePort.label, type: sourcePort.type, sourceNodeId: edge.from, sourcePort: edge.fromPort });
+          outerEdges.push({ id: `e${uid()}`, from: `instance-${groupId}`, fromPort: id, to: edge.to, toPort: edge.toPort });
+        }
+      }
+
+      const group: GroupDefinition = {
+        id: groupId,
+        name: title,
+        inputs: groupInputs,
+        outputs: groupOutputs,
+        graph: {
+          name: title,
+          res: s.graph.res,
+          nodes: nodes.map((node) => ({ ...node, x: node.x - minX, y: node.y - minY })),
+          edges: internalEdges,
+        },
+      };
+      const instanceId = `instance-${groupId}`;
+      const instance: GNode = { id: instanceId, type: groupNodeType(groupId), x: minX, y: minY, params: {} };
+      const projectDocument = { ...s.projectDocument, groups: [...s.projectDocument.groups, group] };
+      const graph: Graph = {
+        ...s.graph,
+        nodes: [...s.graph.nodes.filter((node) => !selectedIds.has(node.id)), instance],
+        edges: [...s.graph.edges.filter((edge) => !selectedIds.has(edge.from) && !selectedIds.has(edge.to)), ...outerEdges],
+      };
+      set({ projectDocument, selected: instanceId, selectedNodes: [instanceId], ...targetsFor(graph, instanceId, { v: s.viewTarget, i: s.imageTarget }, projectDocument.groups) });
+      commit(graph);
+      return groupId;
+    },
+
+    openGroup: (groupId) => {
+      const s = get();
+      const group = s.projectDocument.groups.find((item) => item.id === groupId);
+      if (!group) return get().say(`group definition not found: ${groupId}`);
+      set({ graph: group.graph, groupPath: [...s.groupPath, groupId], selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
+      evaluate(group.graph, s.projectDocument.groups);
+      const first = group.graph.nodes[0];
+      if (first) get().select(first.id);
+    },
+
+    closeGroup: () => {
+      const s = get();
+      if (!s.groupPath.length) return;
+      const groupPath = s.groupPath.slice(0, -1);
+      const parentGroup = groupPath.length ? s.projectDocument.groups.find((item) => item.id === groupPath.at(-1)) : null;
+      const graph = parentGroup?.graph ?? s.projectDocument.graphs.find((item) => item.id === s.graphId)?.graph;
+      if (!graph) return;
+      set({ graph, groupPath, selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
+      evaluate(graph, s.projectDocument.groups);
+      const first = graph.nodes[0];
+      if (first) get().select(first.id);
     },
 
     connect: (from, fromPort, to, toPort) => {
@@ -253,8 +372,9 @@ export const useLab = create<LabState>((set, get) => {
       if (from === to) return false;
       const fn = g.nodes.find((n) => n.id === from);
       const tn = g.nodes.find((n) => n.id === to);
-      const fd = fn && NODE_MAP.get(fn.type);
-      const td = tn && NODE_MAP.get(tn.type);
+      const groups = get().projectDocument.groups;
+      const fd = fn && resolveNodeDefinition(fn.type, groups);
+      const td = tn && resolveNodeDefinition(tn.type, groups);
       const fp = fd?.outputs.find((p) => p.id === fromPort);
       const tp = td?.inputs.find((p) => p.id === toPort);
       if (!fp || !tp || !canConnect(fp.type, tp.type)) {
@@ -295,7 +415,7 @@ export const useLab = create<LabState>((set, get) => {
         ...g,
         nodes: g.nodes.map((n) => {
           if (n.id !== id) return n;
-          const def = NODE_MAP.get(n.type);
+          const def = resolveNodeDefinition(n.type, get().projectDocument.groups);
           let params = { ...n.params, [key]: value };
           if (def?.onParam) params = def.onParam(params, key, value);
           return { ...n, params };
@@ -311,7 +431,7 @@ export const useLab = create<LabState>((set, get) => {
     loadGraph: (g, projectId) => {
       const id = projectId ?? get().projectId;
       const projectDocument = createProject(g, id, g.name);
-      set({ projectId: id, graphId: "main", projectDocument, selected: null, viewTarget: null, imageTarget: null });
+      set({ projectId: id, graphId: "main", groupPath: [], projectDocument, selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
       LS.set("lab.project", id);
       LS.set(`lab.graph.${id}`, "main");
       commit(g);
@@ -328,7 +448,7 @@ export const useLab = create<LabState>((set, get) => {
         const active = normalized.graphs.find((item) => item.id === rememberedId);
         const graphId = active?.id ?? normalized.application.entryGraphId;
         const graph = active?.graph ?? entryGraph(normalized);
-        set({ projectId: id, graphId, projectDocument: normalized, selected: null, viewTarget: null, imageTarget: null });
+        set({ projectId: id, graphId, groupPath: [], projectDocument: normalized, selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
         LS.set("lab.project", id);
         LS.set(`lab.graph.${id}`, graphId);
         commit(graph);
@@ -343,10 +463,10 @@ export const useLab = create<LabState>((set, get) => {
     switchGraph: (graphId) => {
       const item = get().projectDocument.graphs.find((candidate) => candidate.id === graphId);
       if (!item || graphId === get().graphId) return;
-      set({ graphId, graph: item.graph, selected: null, viewTarget: null, imageTarget: null });
+      set({ graphId, graph: item.graph, groupPath: [], selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
       LS.set(`lab.graph.${get().projectId}`, graphId);
       LS.set("lab.graph", item.graph);
-      evaluate(item.graph);
+      evaluate(item.graph, get().projectDocument.groups);
       const first = item.graph.nodes.find((node) => node.type === "out.scene") ?? item.graph.nodes[0];
       if (first) get().select(first.id);
     },
@@ -358,12 +478,12 @@ export const useLab = create<LabState>((set, get) => {
       while (s.projectDocument.graphs.some((item) => item.id === id)) id = `g-${uid()}`;
       const graph: Graph = { name: title, res: s.graph.res, nodes: [], edges: [] };
       const projectDocument = { ...s.projectDocument, graphs: [...s.projectDocument.graphs, { id, graph }] };
-      set({ graphId: id, graph, projectDocument, selected: null, viewTarget: null, imageTarget: null });
+      set({ graphId: id, graph, groupPath: [], projectDocument, selected: null, selectedNodes: [], viewTarget: null, imageTarget: null });
       LS.set(`lab.graph.${s.projectId}`, id);
       LS.set("lab.projectDocument", projectDocument);
       LS.set("lab.graph", graph);
       scheduleProjectSave();
-      evaluate(graph);
+      evaluate(graph, projectDocument.groups);
     },
 
     renameGraph: (name) => {
@@ -380,6 +500,7 @@ export const useLab = create<LabState>((set, get) => {
 
     deleteGraph: (graphId) => {
       const s = get();
+      if (s.groupPath.length) return get().say("close the group before deleting a project graph");
       if (s.projectDocument.graphs.length < 2) return get().say("a project must keep at least one graph");
       const index = s.projectDocument.graphs.findIndex((item) => item.id === graphId);
       if (index < 0) return;
@@ -388,11 +509,11 @@ export const useLab = create<LabState>((set, get) => {
       const entryGraphId = s.projectDocument.application.entryGraphId === graphId ? fallback.id : s.projectDocument.application.entryGraphId;
       const projectDocument = { ...s.projectDocument, application: { ...s.projectDocument.application, entryGraphId }, graphs: remaining };
       const switching = s.graphId === graphId;
-      set({ projectDocument, ...(switching ? { graphId: fallback.id, graph: fallback.graph, selected: null, viewTarget: null, imageTarget: null } : {}) });
+      set({ projectDocument, ...(switching ? { graphId: fallback.id, graph: fallback.graph, groupPath: [], selected: null, selectedNodes: [], viewTarget: null, imageTarget: null } : {}) });
       if (switching) {
         LS.set(`lab.graph.${s.projectId}`, fallback.id);
         LS.set("lab.graph", fallback.graph);
-        evaluate(fallback.graph);
+        evaluate(fallback.graph, projectDocument.groups);
         const first = fallback.graph.nodes.find((node) => node.type === "out.scene") ?? fallback.graph.nodes[0];
         if (first) get().select(first.id);
       }
@@ -402,6 +523,7 @@ export const useLab = create<LabState>((set, get) => {
 
     setEntryGraph: (graphId) => {
       const s = get();
+      if (s.groupPath.length) return get().say("close the group before changing the application entry graph");
       if (!s.projectDocument.graphs.some((item) => item.id === graphId)) return;
       const projectDocument = { ...s.projectDocument, application: { ...s.projectDocument.application, entryGraphId: graphId } };
       set({ projectDocument });
@@ -411,7 +533,7 @@ export const useLab = create<LabState>((set, get) => {
 
     select: (id) => {
       const s = get();
-      set({ selected: id, ...targetsFor(s.graph, id, { v: s.viewTarget, i: s.imageTarget }) });
+      set({ selected: id, selectedNodes: id ? [id] : [], ...targetsFor(s.graph, id, { v: s.viewTarget, i: s.imageTarget }, s.projectDocument.groups) });
     },
 
     saveProject: async (name) => {

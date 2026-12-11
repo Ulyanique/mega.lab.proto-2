@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { useLab } from "./lab";
+import { evaluate } from "../kernel/runtime";
+import { validateProject } from "../kernel/project";
 import type { Graph } from "../kernel/types";
 
 const graph: Graph = { name: "One", res: 128, nodes: [], edges: [] };
@@ -24,4 +26,37 @@ test("projects can create, switch, designate, and delete graphs independently", 
   assert.equal(useLab.getState().projectDocument.graphs.length, 1);
   assert.equal(useLab.getState().projectDocument.application.entryGraphId, mainId);
   assert.equal(useLab.getState().graphId, mainId);
+});
+
+test("selected nodes become reusable group nodes with working input and output contracts", () => {
+  const graph: Graph = {
+    name: "Group authoring",
+    res: 128,
+    nodes: [
+      { id: "source", type: "tex.const", x: 0, y: 0, params: { color: "#336699" } },
+      { id: "adjust", type: "tex.adjust", x: 180, y: 0, params: { brightness: 0, contrast: 1, saturation: 1, tint: "#ffffff" } },
+      { id: "sink", type: "tex.levels", x: 360, y: 0, params: { inLo: 0, inHi: 1, gamma: 1, outLo: 0, outHi: 1 } },
+    ],
+    edges: [
+      { id: "in-edge", from: "source", fromPort: "out", to: "adjust", toPort: "in" },
+      { id: "out-edge", from: "adjust", fromPort: "out", to: "sink", toPort: "in" },
+    ],
+  };
+  useLab.getState().loadGraph(graph, "group-authoring-test");
+  const groupId = useLab.getState().createGroupFromNodes(["adjust"], "Reusable adjust");
+  assert.ok(groupId);
+  const state = useLab.getState();
+  const group = state.projectDocument.groups.find((item) => item.id === groupId)!;
+  assert.equal(group.inputs.length, 1);
+  assert.equal(group.outputs.length, 1);
+  assert.equal(state.graph.nodes.filter((node) => node.type.startsWith("group:")).length, 1);
+  assert.equal(state.graph.edges.length, 2);
+  assert.doesNotThrow(() => validateProject(state.projectDocument));
+  assert.equal(evaluate(state.graph, state.projectDocument.groups).err.size, 0);
+
+  useLab.getState().openGroup(groupId);
+  useLab.getState().setParam("adjust", "brightness", 0.15);
+  useLab.getState().closeGroup();
+  const updated = useLab.getState().projectDocument.groups.find((item) => item.id === groupId)!;
+  assert.equal(updated.graph.nodes[0].params.brightness, 0.15);
 });

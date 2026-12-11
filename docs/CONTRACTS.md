@@ -27,7 +27,7 @@ The codec validates the envelope and checks binary byte counts, attribute dimens
 
 `schemas/lab.project.schema.json` and `src/kernel/project.ts` define the first `lab.project/1` application-document format. It wraps graphs and reserves versioned fields for application entry/template, group definitions, module revision pins, per-capability implementation choices, asset references, settings and optional presentation metadata. `migrateProject` accepts legacy graph-only saves and imports as a one-graph project; project JSON export/import uses the envelope. Validation checks graph references and duplicate IDs as well as the JSON Schema.
 
-The editor can create, rename, switch, delete and mark the application entry among a project's graphs; the active editing graph is remembered per project. This is not yet a full modular-app runtime: group execution, external module installation/resolution, asset packaging and project-specific views remain roadmap work.
+The editor can create, rename, switch, delete and mark the application entry among a project's graphs; the active editing graph is remembered per project. Reusable groups can be created from selected nodes, expose inferred typed boundary ports, be edited as nested graphs, and execute through the group flattener. Custom interface editing, ungroup, group removal/management, external module installation/resolution, asset packaging and project-specific views remain roadmap work.
 
 Planned: `audio/1`, `film/1`, `image/1`, `graph/1`, `terrain/2` (spherical), `lab.bridge/1` (see ROADMAP).
 

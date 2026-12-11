@@ -183,7 +183,7 @@ Choose between these approaches by license, quality, performance, maintainabilit
 
 | Current area | Keep / evolve |
 |---|---|
-| `src/kernel/types.ts`, `nodes.ts`, `portable.ts` | Current ports now have a JSON Schema and round-trip codecs, including binary geometry/texture blocks. Keep these adapters; move the canonical schemas/types into a shared SDK later, and externalize large inline base64 blocks to content-addressed assets when an asset store exists. |
+| `src/kernel/types.ts`, `nodes.ts`, `portable.ts`, `project.ts`, `groups.ts` | Current ports and `lab.project/1` have JSON Schemas/codecs; project graphs can compose typed reusable groups, flattened only for execution. Keep these adapters; move canonical schemas/types into a shared SDK later, and externalize large inline base64 blocks to content-addressed assets when an asset store exists. |
 | `src/kernel/runtime.ts` | Keep as the v1 pure authoring evaluator; introduce a scheduler interface before adding async/audio/game loops. |
 | `src/game/engine.ts` | Keep as one `game` runtime; progressively separate simulation, chunk jobs, render backend and game package/export. |
 | `src/ui/*`, `src/store/*` | Keep as the current host/editor; modules register descriptors, not React components imported from repositories. |
