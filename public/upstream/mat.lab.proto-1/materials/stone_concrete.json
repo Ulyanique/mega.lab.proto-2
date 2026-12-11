@@ -1,0 +1,366 @@
+{
+  "schema": "procmat/1",
+  "id": "stone_concrete",
+  "name": "Бетон",
+  "category": "Камень",
+  "phys": {
+    "relief": 0.05,
+    "displacement": 0,
+    "autoAO": 1,
+    "tiling": 1,
+    "ior": 1.5,
+    "transmission": 0,
+    "thickness": 0,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 0,
+    "clearcoatRoughness": 0.1,
+    "sheen": 0,
+    "sheenRoughness": 0.5,
+    "sheenColor": "#ffffff",
+    "specular": 1,
+    "iridescence": 0,
+    "iridescenceIOR": 1.3,
+    "iridescenceThicknessMax": 400,
+    "anisotropy": 0,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "stains",
+      "type": "noise",
+      "params": {
+        "scaleX": 3,
+        "scaleY": 3,
+        "octaves": 5,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 1
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "mid",
+      "type": "noise",
+      "params": {
+        "scaleX": 24,
+        "scaleY": 24,
+        "octaves": 5,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 2
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 280
+    },
+    {
+      "id": "fine",
+      "type": "noise",
+      "params": {
+        "scaleX": 160,
+        "scaleY": 160,
+        "octaves": 3,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 3
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 540
+    },
+    {
+      "id": "pitcells",
+      "type": "voronoi",
+      "params": {
+        "scaleX": 46,
+        "scaleY": 46,
+        "jitter": 1,
+        "metric": 0,
+        "facet": 0.6,
+        "seed": 5
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 800
+    },
+    {
+      "id": "pitshape",
+      "type": "levels",
+      "params": {
+        "inMin": 0.2,
+        "inMax": 0.07,
+        "gamma": 1,
+        "outMin": 0,
+        "outMax": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "pitcells",
+          "out": "f1"
+        }
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "pitnoise",
+      "type": "noise",
+      "params": {
+        "scaleX": 10,
+        "scaleY": 10,
+        "octaves": 3,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 6
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 1126
+    },
+    {
+      "id": "pitselect",
+      "type": "levels",
+      "params": {
+        "inMin": 0.5,
+        "inMax": 0.58,
+        "gamma": 1,
+        "outMin": 0,
+        "outMax": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "pitnoise"
+        }
+      },
+      "x": 296,
+      "y": 258
+    },
+    {
+      "id": "pits",
+      "type": "math",
+      "params": {
+        "op": 2,
+        "clamp": false
+      },
+      "inputs": {
+        "a": {
+          "node": "pitshape"
+        },
+        "b": {
+          "node": "pitselect"
+        }
+      },
+      "x": 562,
+      "y": 20
+    },
+    {
+      "id": "mf",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "mid"
+        },
+        "b": {
+          "node": "fine"
+        },
+        "fac": 0.3
+      },
+      "x": 296,
+      "y": 496
+    },
+    {
+      "id": "tone",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "mf"
+        },
+        "b": {
+          "node": "stains"
+        },
+        "fac": 0.35
+      },
+      "x": 562,
+      "y": 192
+    },
+    {
+      "id": "gray",
+      "type": "ramp",
+      "params": {
+        "interp": 1,
+        "stops": [
+          {
+            "pos": 0.25,
+            "color": "#6f6e6b"
+          },
+          {
+            "pos": 0.5,
+            "color": "#8a8984"
+          },
+          {
+            "pos": 0.75,
+            "color": "#a29f98"
+          }
+        ]
+      },
+      "inputs": {
+        "t": {
+          "node": "tone"
+        }
+      },
+      "x": 828,
+      "y": 20
+    },
+    {
+      "id": "math1",
+      "type": "math",
+      "params": {
+        "op": 2,
+        "clamp": false
+      },
+      "inputs": {
+        "a": {
+          "node": "pits"
+        },
+        "b": 0.8
+      },
+      "x": 828,
+      "y": 210
+    },
+    {
+      "id": "pitdark",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "gray"
+        },
+        "b": "#2a2927",
+        "fac": {
+          "node": "math1"
+        }
+      },
+      "x": 1094,
+      "y": 20
+    },
+    {
+      "id": "hh",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "mid"
+        },
+        "b": {
+          "node": "fine"
+        },
+        "fac": 0.4
+      },
+      "x": 296,
+      "y": 690
+    },
+    {
+      "id": "height",
+      "type": "mix",
+      "params": {
+        "mode": 5,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "hh"
+        },
+        "b": {
+          "node": "pits"
+        },
+        "fac": 0.6
+      },
+      "x": 828,
+      "y": 382
+    },
+    {
+      "id": "rough",
+      "type": "levels",
+      "params": {
+        "inMin": 0.3,
+        "inMax": 0.7,
+        "gamma": 1,
+        "outMin": 0.78,
+        "outMax": 0.95,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "fine"
+        }
+      },
+      "x": 296,
+      "y": 884
+    },
+    {
+      "id": "ao",
+      "type": "levels",
+      "params": {
+        "inMin": 0,
+        "inMax": 1,
+        "gamma": 1,
+        "outMin": 1,
+        "outMax": 0.3,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "pits"
+        }
+      },
+      "x": 828,
+      "y": 576
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": {
+          "node": "pitdark"
+        },
+        "roughness": {
+          "node": "rough"
+        },
+        "height": {
+          "node": "height"
+        },
+        "ao": {
+          "node": "ao"
+        }
+      },
+      "x": 1360,
+      "y": 20
+    }
+  ]
+}

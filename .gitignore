@@ -17,6 +17,9 @@
 *.tsbuildinfo
 next-env.d.ts
 
+# generated visual-test screenshots
+/artifacts/
+
 # logs
 npm-debug.log*
 yarn-debug.log*

@@ -1,0 +1,267 @@
+{
+  "schema": "procmat/1",
+  "id": "stone_dry_earth",
+  "name": "Сухая земля",
+  "category": "Камень",
+  "phys": {
+    "relief": 0.3,
+    "displacement": 0,
+    "autoAO": 2,
+    "tiling": 1,
+    "ior": 1.5,
+    "transmission": 0,
+    "thickness": 0,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 0,
+    "clearcoatRoughness": 0.1,
+    "sheen": 0,
+    "sheenRoughness": 0.5,
+    "sheenColor": "#ffffff",
+    "specular": 1,
+    "iridescence": 0,
+    "iridescenceIOR": 1.3,
+    "iridescenceThicknessMax": 400,
+    "anisotropy": 0,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "warp",
+      "type": "warp",
+      "params": {
+        "scaleX": 5,
+        "scaleY": 5,
+        "octaves": 4,
+        "strength": 0.03,
+        "seed": 9
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "plates",
+      "type": "voronoi",
+      "params": {
+        "scaleX": 7,
+        "scaleY": 7,
+        "jitter": 1,
+        "metric": 0,
+        "facet": 0.6,
+        "seed": 22
+      },
+      "inputs": {
+        "uv": {
+          "node": "warp"
+        }
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "dust",
+      "type": "noise",
+      "params": {
+        "scaleX": 30,
+        "scaleY": 30,
+        "octaves": 5,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 4
+      },
+      "inputs": {
+        "uv": {
+          "node": "warp"
+        }
+      },
+      "x": 296,
+      "y": 346
+    },
+    {
+      "id": "grain",
+      "type": "grain",
+      "params": {
+        "res": 1024,
+        "seed": 8
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 236
+    },
+    {
+      "id": "cellcolor",
+      "type": "ramp",
+      "params": {
+        "interp": 1,
+        "stops": [
+          {
+            "pos": 0,
+            "color": "#8a6a49"
+          },
+          {
+            "pos": 0.5,
+            "color": "#a98863"
+          },
+          {
+            "pos": 1,
+            "color": "#c1a07a"
+          }
+        ]
+      },
+      "inputs": {
+        "t": {
+          "node": "plates",
+          "out": "cell"
+        }
+      },
+      "x": 562,
+      "y": 20
+    },
+    {
+      "id": "dustmix",
+      "type": "mix",
+      "params": {
+        "mode": 9,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "cellcolor"
+        },
+        "b": {
+          "node": "dust"
+        },
+        "fac": 0.4
+      },
+      "x": 828,
+      "y": 20
+    },
+    {
+      "id": "crackmask",
+      "type": "levels",
+      "params": {
+        "inMin": 0.1,
+        "inMax": 0.02,
+        "gamma": 1,
+        "outMin": 0,
+        "outMax": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "plates",
+          "out": "edge"
+        }
+      },
+      "x": 562,
+      "y": 210
+    },
+    {
+      "id": "grainmix",
+      "type": "mix",
+      "params": {
+        "mode": 9,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "dustmix"
+        },
+        "b": {
+          "node": "grain"
+        },
+        "fac": 0.15
+      },
+      "x": 1094,
+      "y": 20
+    },
+    {
+      "id": "crackcolor",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "grainmix"
+        },
+        "b": "#2a1d12",
+        "fac": {
+          "node": "crackmask"
+        }
+      },
+      "x": 1360,
+      "y": 20
+    },
+    {
+      "id": "dome",
+      "type": "levels",
+      "params": {
+        "inMin": 0,
+        "inMax": 0.5,
+        "gamma": 0.45,
+        "outMin": 0,
+        "outMax": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "plates",
+          "out": "edge"
+        }
+      },
+      "x": 562,
+      "y": 448
+    },
+    {
+      "id": "height",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "dome"
+        },
+        "b": {
+          "node": "dust"
+        },
+        "fac": 0.2
+      },
+      "x": 828,
+      "y": 214
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": {
+          "node": "crackcolor"
+        },
+        "roughness": 1,
+        "height": {
+          "node": "height"
+        }
+      },
+      "x": 1626,
+      "y": 20
+    }
+  ],
+  "vary": {
+    "plates.scaleX": [
+      5,
+      10
+    ],
+    "plates.scaleY": [
+      5,
+      10
+    ]
+  }
+}

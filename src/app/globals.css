@@ -660,3 +660,6 @@ canvas.fill {
   text-align: center;
   padding: 20px;
 }
+.empty.preview-error {
+  background: var(--panel);
+}

@@ -9,16 +9,30 @@ first-person infinite world. Strict, minimal UI: nothing but panels; everything 
 
 ```bash
 npm install
-npm run dev                     # the editor runs offline; registry and cloud saves need Postgres
+npm run dev                     # editor, bundled registry, and material catalog work offline
 npm run build && npm start      # set DATABASE_URL for the full application
 ```
 
-Set `DATABASE_URL` to a PostgreSQL connection string to enable the repository registry and server-side project/workspace saves. The editor itself falls back to local storage when the database is not configured. `/api/health` reports database readiness.
+Set `DATABASE_URL` to a PostgreSQL connection string to enable live repository sync and server-side project/workspace saves. Without it, the editor and bundled read-only repository snapshot work offline, while projects/layouts use local storage. `/api/health` reports database readiness.
+
+## Checks
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run dev                      # start the app before visual smoke tests
+npm run test:visual              # uses bundled @sparticuz/chromium; saves screenshots in artifacts/visual/
+```
+
+The proposed GitHub Actions file is `.github/workflows-updates/ci.yml`; it is intentionally not active. Copy it to `.github/workflows/ci.yml` manually when you want to enable it.
 
 Environment (all optional):
 
 | var | purpose |
 |-----|---------|
+| `DATABASE_URL` | PostgreSQL for live sync, pins, and server-side project/workspace saves |
 | `GITHUB_TOKEN` | raises the GitHub API limit from 60 to 5 000 req/h |
 | `LAB_GITHUB_OWNER` | account to track (default `Ulyanique`) |
 | `LAB_SYNC_INTERVAL_MIN` | background sync period, default `180`, `0` disables |
@@ -31,8 +45,9 @@ src/kernel      contracts, noise, textures, ISO parts, FX, terrain, node registr
 src/game        infinite world: chunks, splat material, props, sky, player
 src/store       zustand: graph, dock layout, workspaces, projects (persisted in Postgres + localStorage)
 src/ui          shell, dock, palette, panels (nodes, 3D, image, game, inspector, library, sources, embed)
-src/lib         repo classifier/scorer, GitHub sync, scheduler
+src/lib         repo classifier/scorer, offline snapshot builder, GitHub sync, scheduler
 src/app/api     sources, sync, store (workspaces/projects), remote (raw JSON proxy), health
+public/upstream pinned upstream assets with license and revision provenance
 docs/CONTRACTS.md   the contracts and how a repository joins the lab
 ROADMAP.md      everything not done yet
 ```
@@ -44,7 +59,7 @@ ROADMAP.md      everything not done yet
   (`lab.contract.json`, `package.json`, `Cargo.toml`, `README.md`) — no API quota used.
 * Results: change feed, stack tags, capability slots, family lineage (`x.proto-1…n`), score, champion per capability, pins.
 * Runs on boot (+8 s), every `LAB_SYNC_INTERVAL_MIN`, on demand (`⌘K → Sources: check upstream now`) or from cron. When `CRON_SECRET` is configured, cron calls must use `Authorization: Bearer <secret>`; UI-triggered syncs are accepted only as same-origin requests (the UI marker alone is not authorization).
-* A bundled snapshot seeds the registry, so the lab works offline. Without `GITHUB_TOKEN` GitHub allows 60 API requests/hour per IP — a sync costs 1–2, so it is enough, but a failed run is shown in the top bar (and retried on the next interval).
+* Without Postgres, the checked-in seed snapshot is served read-only; configure `DATABASE_URL` to seed the database and enable live sync, pins, and cloud saves. The Library's `remote` tab uses a pinned `mat.lab.proto-1` material catalog locally, while the raw JSON proxy remains available for future upstream assets.
 
 ### Using it
 

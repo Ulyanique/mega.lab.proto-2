@@ -1,0 +1,135 @@
+{
+  "schema": "procmat/1",
+  "id": "glass_soap_bubble",
+  "name": "Мыльный пузырь",
+  "category": "Стекло и жидкости",
+  "phys": {
+    "relief": 0.01,
+    "displacement": 0,
+    "autoAO": 0.5,
+    "tiling": 1,
+    "ior": 1.05,
+    "transmission": 1,
+    "thickness": 0.06,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 0,
+    "clearcoatRoughness": 0.1,
+    "sheen": 0,
+    "sheenRoughness": 0.5,
+    "sheenColor": "#ffffff",
+    "specular": 1,
+    "iridescence": 1,
+    "iridescenceIOR": 1.35,
+    "iridescenceThicknessMax": 900,
+    "anisotropy": 0,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "swirlwarp",
+      "type": "warp",
+      "params": {
+        "scaleX": 2,
+        "scaleY": 2,
+        "octaves": 4,
+        "strength": 0.25,
+        "seed": 4
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "flownoise",
+      "type": "noise",
+      "params": {
+        "scaleX": 3,
+        "scaleY": 3,
+        "octaves": 4,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 9
+      },
+      "inputs": {
+        "uv": {
+          "node": "swirlwarp"
+        }
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "flow",
+      "type": "stripes",
+      "params": {
+        "freqX": 1,
+        "freqY": 2,
+        "profile": 0,
+        "warp": 3,
+        "phase": 0
+      },
+      "inputs": {
+        "uv": {
+          "node": "swirlwarp"
+        },
+        "offset": {
+          "node": "flownoise"
+        }
+      },
+      "x": 562,
+      "y": 20
+    },
+    {
+      "id": "pastel",
+      "type": "ramp",
+      "params": {
+        "interp": 1,
+        "stops": [
+          {
+            "pos": 0,
+            "color": "#ffe4f2"
+          },
+          {
+            "pos": 0.35,
+            "color": "#e4fff6"
+          },
+          {
+            "pos": 0.65,
+            "color": "#e6eaff"
+          },
+          {
+            "pos": 1,
+            "color": "#fff6dc"
+          }
+        ]
+      },
+      "inputs": {
+        "t": {
+          "node": "flow"
+        }
+      },
+      "x": 828,
+      "y": 20
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": {
+          "node": "pastel"
+        },
+        "roughness": 0,
+        "height": {
+          "node": "flow"
+        }
+      },
+      "x": 1094,
+      "y": 20
+    }
+  ]
+}

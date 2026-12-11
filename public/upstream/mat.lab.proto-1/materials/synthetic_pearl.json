@@ -1,0 +1,131 @@
+{
+  "schema": "procmat/1",
+  "id": "synthetic_pearl",
+  "name": "Жемчуг",
+  "category": "Синтетика",
+  "phys": {
+    "relief": 0.01,
+    "displacement": 0,
+    "autoAO": 0.5,
+    "tiling": 1,
+    "ior": 1.5,
+    "transmission": 0,
+    "thickness": 0,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 0.8,
+    "clearcoatRoughness": 0.05,
+    "sheen": 0,
+    "sheenRoughness": 0.5,
+    "sheenColor": "#ffffff",
+    "specular": 1,
+    "iridescence": 1,
+    "iridescenceIOR": 1.5,
+    "iridescenceThicknessMax": 520,
+    "anisotropy": 0,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "swirlwarp",
+      "type": "warp",
+      "params": {
+        "scaleX": 2,
+        "scaleY": 2,
+        "octaves": 4,
+        "strength": 0.2,
+        "seed": 4
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "flow",
+      "type": "noise",
+      "params": {
+        "scaleX": 3,
+        "scaleY": 3,
+        "octaves": 5,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 8
+      },
+      "inputs": {
+        "uv": {
+          "node": "swirlwarp"
+        }
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "pearl",
+      "type": "ramp",
+      "params": {
+        "interp": 1,
+        "stops": [
+          {
+            "pos": 0.2,
+            "color": "#f7efe6"
+          },
+          {
+            "pos": 0.5,
+            "color": "#f0e4ec"
+          },
+          {
+            "pos": 0.8,
+            "color": "#e6eef2"
+          }
+        ]
+      },
+      "inputs": {
+        "t": {
+          "node": "flow"
+        }
+      },
+      "x": 562,
+      "y": 20
+    },
+    {
+      "id": "rough",
+      "type": "levels",
+      "params": {
+        "inMin": 0.3,
+        "inMax": 0.7,
+        "gamma": 1,
+        "outMin": 0.14,
+        "outMax": 0.28,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "flow"
+        }
+      },
+      "x": 562,
+      "y": 210
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": {
+          "node": "pearl"
+        },
+        "roughness": {
+          "node": "rough"
+        },
+        "height": {
+          "node": "flow"
+        }
+      },
+      "x": 828,
+      "y": 20
+    }
+  ]
+}

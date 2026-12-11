@@ -1,0 +1,301 @@
+{
+  "schema": "procmat/1",
+  "id": "stone_cobble",
+  "name": "Булыжник",
+  "category": "Камень",
+  "phys": {
+    "relief": 0.14,
+    "displacement": 0,
+    "autoAO": 1.6,
+    "tiling": 1,
+    "ior": 1.5,
+    "transmission": 0,
+    "thickness": 0,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 0,
+    "clearcoatRoughness": 0.1,
+    "sheen": 0,
+    "sheenRoughness": 0.5,
+    "sheenColor": "#ffffff",
+    "specular": 1,
+    "iridescence": 0,
+    "iridescenceIOR": 1.3,
+    "iridescenceThicknessMax": 400,
+    "anisotropy": 0,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "warp",
+      "type": "warp",
+      "params": {
+        "scaleX": 4,
+        "scaleY": 4,
+        "octaves": 4,
+        "strength": 0.025,
+        "seed": 3
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "stones",
+      "type": "voronoi",
+      "params": {
+        "scaleX": 9,
+        "scaleY": 9,
+        "jitter": 0.8,
+        "metric": 0,
+        "facet": 0.6,
+        "seed": 14
+      },
+      "inputs": {
+        "uv": {
+          "node": "warp"
+        }
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "detail",
+      "type": "noise",
+      "params": {
+        "scaleX": 36,
+        "scaleY": 36,
+        "octaves": 5,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 5
+      },
+      "inputs": {
+        "uv": {
+          "node": "warp"
+        }
+      },
+      "x": 296,
+      "y": 346
+    },
+    {
+      "id": "fine",
+      "type": "noise",
+      "params": {
+        "scaleX": 140,
+        "scaleY": 140,
+        "octaves": 3,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 6
+      },
+      "inputs": {
+        "uv": {
+          "node": "warp"
+        }
+      },
+      "x": 296,
+      "y": 606
+    },
+    {
+      "id": "stonecolor",
+      "type": "ramp",
+      "params": {
+        "interp": 1,
+        "stops": [
+          {
+            "pos": 0,
+            "color": "#34312f"
+          },
+          {
+            "pos": 0.35,
+            "color": "#4f4b45"
+          },
+          {
+            "pos": 0.65,
+            "color": "#5c564d"
+          },
+          {
+            "pos": 1,
+            "color": "#3d3a36"
+          }
+        ]
+      },
+      "inputs": {
+        "t": {
+          "node": "stones",
+          "out": "cell"
+        }
+      },
+      "x": 562,
+      "y": 20
+    },
+    {
+      "id": "detailmix",
+      "type": "mix",
+      "params": {
+        "mode": 9,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "stonecolor"
+        },
+        "b": {
+          "node": "detail"
+        },
+        "fac": 0.35
+      },
+      "x": 828,
+      "y": 20
+    },
+    {
+      "id": "finemix",
+      "type": "mix",
+      "params": {
+        "mode": 9,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "detailmix"
+        },
+        "b": {
+          "node": "fine"
+        },
+        "fac": 0.25
+      },
+      "x": 1094,
+      "y": 20
+    },
+    {
+      "id": "inside",
+      "type": "levels",
+      "params": {
+        "inMin": 0.015,
+        "inMax": 0.07,
+        "gamma": 1,
+        "outMin": 0,
+        "outMax": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "stones",
+          "out": "edge"
+        }
+      },
+      "x": 562,
+      "y": 210
+    },
+    {
+      "id": "dirt",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": "#231f1a",
+        "b": {
+          "node": "finemix"
+        },
+        "fac": {
+          "node": "inside"
+        }
+      },
+      "x": 1360,
+      "y": 20
+    },
+    {
+      "id": "dome",
+      "type": "levels",
+      "params": {
+        "inMin": 0,
+        "inMax": 0.5,
+        "gamma": 0.55,
+        "outMin": 0,
+        "outMax": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "stones",
+          "out": "edge"
+        }
+      },
+      "x": 562,
+      "y": 448
+    },
+    {
+      "id": "height",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "dome"
+        },
+        "b": {
+          "node": "detail"
+        },
+        "fac": 0.18
+      },
+      "x": 828,
+      "y": 214
+    },
+    {
+      "id": "rough",
+      "type": "levels",
+      "params": {
+        "inMin": 0.3,
+        "inMax": 0.7,
+        "gamma": 1,
+        "outMin": 0.7,
+        "outMax": 0.95,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "fine"
+        }
+      },
+      "x": 562,
+      "y": 686
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": {
+          "node": "dirt"
+        },
+        "roughness": {
+          "node": "rough"
+        },
+        "height": {
+          "node": "height"
+        }
+      },
+      "x": 1626,
+      "y": 20
+    }
+  ],
+  "vary": {
+    "stones.scaleX": [
+      6,
+      13
+    ],
+    "stones.scaleY": [
+      6,
+      13
+    ]
+  }
+}

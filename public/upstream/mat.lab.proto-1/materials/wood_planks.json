@@ -1,0 +1,471 @@
+{
+  "schema": "procmat/1",
+  "id": "wood_planks",
+  "name": "Дубовый паркет",
+  "category": "Дерево",
+  "phys": {
+    "relief": 0.02,
+    "displacement": 0,
+    "autoAO": 0.8,
+    "tiling": 1,
+    "ior": 1.5,
+    "transmission": 0,
+    "thickness": 0,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 0.25,
+    "clearcoatRoughness": 0.3,
+    "sheen": 0,
+    "sheenRoughness": 0.5,
+    "sheenColor": "#ffffff",
+    "specular": 1,
+    "iridescence": 0,
+    "iridescenceIOR": 1.3,
+    "iridescenceThicknessMax": 400,
+    "anisotropy": 0,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "boards",
+      "type": "bricks",
+      "params": {
+        "cols": 4,
+        "rows": 2,
+        "mortar": 0.003,
+        "soft": 0.0015,
+        "bevel": 0.006,
+        "stagger": 1,
+        "seed": 11
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "boardshift",
+      "type": "uvOffset",
+      "params": {
+        "ax": 7.3,
+        "ay": 4.1,
+        "bias": 0
+      },
+      "inputs": {
+        "value": {
+          "node": "boards",
+          "out": "id"
+        }
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "warp",
+      "type": "warp",
+      "params": {
+        "scaleX": 2,
+        "scaleY": 3,
+        "octaves": 3,
+        "strength": 0.05,
+        "seed": 7
+      },
+      "inputs": {
+        "uv": {
+          "node": "boardshift"
+        }
+      },
+      "x": 562,
+      "y": 20
+    },
+    {
+      "id": "lowfreq",
+      "type": "noise",
+      "params": {
+        "scaleX": 2,
+        "scaleY": 3,
+        "octaves": 3,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 12
+      },
+      "inputs": {
+        "uv": {
+          "node": "warp"
+        }
+      },
+      "x": 828,
+      "y": 20
+    },
+    {
+      "id": "rings",
+      "type": "stripes",
+      "params": {
+        "freqX": 8,
+        "freqY": 0,
+        "profile": 1,
+        "warp": 1.5,
+        "phase": 0
+      },
+      "inputs": {
+        "uv": {
+          "node": "warp"
+        },
+        "offset": {
+          "node": "lowfreq"
+        }
+      },
+      "x": 1094,
+      "y": 20
+    },
+    {
+      "id": "fibers",
+      "type": "noise",
+      "params": {
+        "scaleX": 60,
+        "scaleY": 2,
+        "octaves": 4,
+        "lacunarity": 2,
+        "gain": 0.6,
+        "mode": 0,
+        "seed": 16
+      },
+      "inputs": {
+        "uv": {
+          "node": "warp"
+        }
+      },
+      "x": 828,
+      "y": 280
+    },
+    {
+      "id": "pores",
+      "type": "noise",
+      "params": {
+        "scaleX": 96,
+        "scaleY": 44,
+        "octaves": 2,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 20
+      },
+      "inputs": {
+        "uv": {
+          "node": "warp"
+        }
+      },
+      "x": 828,
+      "y": 540
+    },
+    {
+      "id": "poremask",
+      "type": "levels",
+      "params": {
+        "inMin": 0.58,
+        "inMax": 0.78,
+        "gamma": 1,
+        "outMin": 0,
+        "outMax": 0.42,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "pores"
+        }
+      },
+      "x": 1094,
+      "y": 258
+    },
+    {
+      "id": "tone",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "rings"
+        },
+        "b": {
+          "node": "fibers"
+        },
+        "fac": 0.18
+      },
+      "x": 1360,
+      "y": 20
+    },
+    {
+      "id": "woodramp",
+      "type": "ramp",
+      "params": {
+        "interp": 0,
+        "stops": [
+          {
+            "pos": 0,
+            "color": "#c8a06b"
+          },
+          {
+            "pos": 0.55,
+            "color": "#b78a54"
+          },
+          {
+            "pos": 0.9,
+            "color": "#8b5d32"
+          },
+          {
+            "pos": 1,
+            "color": "#6a4425"
+          }
+        ]
+      },
+      "inputs": {
+        "t": {
+          "node": "tone"
+        }
+      },
+      "x": 1626,
+      "y": 20
+    },
+    {
+      "id": "colorpores",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "woodramp"
+        },
+        "b": "#3b2412",
+        "fac": {
+          "node": "poremask"
+        }
+      },
+      "x": 1892,
+      "y": 20
+    },
+    {
+      "id": "rough",
+      "type": "levels",
+      "params": {
+        "inMin": 0.3,
+        "inMax": 0.7,
+        "gamma": 1,
+        "outMin": 0.4,
+        "outMax": 0.65,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "fibers"
+        }
+      },
+      "x": 1094,
+      "y": 496
+    },
+    {
+      "id": "math1",
+      "type": "math",
+      "params": {
+        "op": 2,
+        "clamp": false
+      },
+      "inputs": {
+        "a": {
+          "node": "tone"
+        },
+        "b": 0.6
+      },
+      "x": 1626,
+      "y": 210
+    },
+    {
+      "id": "height",
+      "type": "mix",
+      "params": {
+        "mode": 5,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "math1"
+        },
+        "b": {
+          "node": "poremask"
+        },
+        "fac": 0.6
+      },
+      "x": 1892,
+      "y": 214
+    },
+    {
+      "id": "ao",
+      "type": "levels",
+      "params": {
+        "inMin": 0.5,
+        "inMax": 0.9,
+        "gamma": 1,
+        "outMin": 1,
+        "outMax": 0.55,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "pores"
+        }
+      },
+      "x": 1094,
+      "y": 734
+    },
+    {
+      "id": "boardbright",
+      "type": "levels",
+      "params": {
+        "inMin": 0,
+        "inMax": 1,
+        "gamma": 1,
+        "outMin": 0.78,
+        "outMax": 1.15,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "boards",
+          "out": "id"
+        }
+      },
+      "x": 296,
+      "y": 214
+    },
+    {
+      "id": "boardmul",
+      "type": "mix",
+      "params": {
+        "mode": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "colorpores"
+        },
+        "b": {
+          "node": "boardbright"
+        },
+        "fac": 1
+      },
+      "x": 2158,
+      "y": 20
+    },
+    {
+      "id": "gapcolor",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": "#120c07",
+        "b": {
+          "node": "boardmul"
+        },
+        "fac": {
+          "node": "boards",
+          "out": "mask"
+        }
+      },
+      "x": 2424,
+      "y": 20
+    },
+    {
+      "id": "bevel",
+      "type": "levels",
+      "params": {
+        "inMin": 0,
+        "inMax": 1,
+        "gamma": 0.6,
+        "outMin": 0,
+        "outMax": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "boards",
+          "out": "edge"
+        }
+      },
+      "x": 296,
+      "y": 452
+    },
+    {
+      "id": "hmix",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "height"
+        },
+        "b": {
+          "node": "bevel"
+        },
+        "fac": 0.55
+      },
+      "x": 2158,
+      "y": 214
+    },
+    {
+      "id": "gapao",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": "#303030",
+        "b": {
+          "node": "ao"
+        },
+        "fac": {
+          "node": "boards",
+          "out": "mask"
+        }
+      },
+      "x": 1360,
+      "y": 214
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": {
+          "node": "gapcolor"
+        },
+        "roughness": {
+          "node": "rough"
+        },
+        "height": {
+          "node": "hmix"
+        },
+        "ao": {
+          "node": "gapao"
+        }
+      },
+      "x": 2690,
+      "y": 20
+    }
+  ],
+  "vary": {
+    "boards.cols": [
+      3,
+      6
+    ]
+  }
+}

@@ -1,0 +1,317 @@
+[
+  {
+    "id": "wood_oak",
+    "name": "Дуб",
+    "category": "Дерево"
+  },
+  {
+    "id": "wood_walnut",
+    "name": "Орех",
+    "category": "Дерево"
+  },
+  {
+    "id": "wood_pine",
+    "name": "Сосна",
+    "category": "Дерево"
+  },
+  {
+    "id": "wood_mahogany",
+    "name": "Красное дерево",
+    "category": "Дерево"
+  },
+  {
+    "id": "wood_ebony",
+    "name": "Эбен",
+    "category": "Дерево"
+  },
+  {
+    "id": "wood_birch",
+    "name": "Берёза",
+    "category": "Дерево"
+  },
+  {
+    "id": "wood_planks",
+    "name": "Дубовый паркет",
+    "category": "Дерево"
+  },
+  {
+    "id": "wood_charred",
+    "name": "Обугленное дерево",
+    "category": "Дерево"
+  },
+  {
+    "id": "stone_granite",
+    "name": "Гранит полированный",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_marble_white",
+    "name": "Мрамор белый (Каррара)",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_marble_black",
+    "name": "Мрамор чёрный (Неро)",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_marble_green",
+    "name": "Мрамор зелёный",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_slate",
+    "name": "Сланец",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_sandstone",
+    "name": "Песчаник",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_concrete",
+    "name": "Бетон",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_cobble",
+    "name": "Булыжник",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_dry_earth",
+    "name": "Сухая земля",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_sand",
+    "name": "Песок",
+    "category": "Камень"
+  },
+  {
+    "id": "stone_asphalt",
+    "name": "Асфальт",
+    "category": "Камень"
+  },
+  {
+    "id": "metal_chrome",
+    "name": "Хром",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_steel_brushed",
+    "name": "Сталь шлифованная",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_aluminum",
+    "name": "Алюминий шлифованный",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_gold",
+    "name": "Золото полированное",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_gold_satin",
+    "name": "Золото сатин",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_brass",
+    "name": "Латунь шлифованная",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_copper",
+    "name": "Медь полированная",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_titanium",
+    "name": "Титан (побежалость)",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_hammered_copper",
+    "name": "Медь чеканная",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_rust",
+    "name": "Ржавая сталь",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_cast_iron",
+    "name": "Чугун",
+    "category": "Металл"
+  },
+  {
+    "id": "metal_carbon",
+    "name": "Карбон (саржа)",
+    "category": "Металл"
+  },
+  {
+    "id": "glass_clear",
+    "name": "Стекло прозрачное",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "glass_frosted",
+    "name": "Стекло матовое",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "glass_bottle_green",
+    "name": "Стекло бутылочное",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "glass_reeded",
+    "name": "Стекло рифлёное",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "glass_hammered",
+    "name": "Стекло узорчатое",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "glass_crystal",
+    "name": "Хрусталь",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "glass_soap_bubble",
+    "name": "Мыльный пузырь",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "liquid_water",
+    "name": "Вода (рябь)",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "liquid_ocean",
+    "name": "Океан с пеной",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "liquid_droplets",
+    "name": "Капли на стекле",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "ice_clear",
+    "name": "Лёд с трещинами",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "glass_amber",
+    "name": "Янтарь",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "liquid_wine",
+    "name": "Красное вино",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "liquid_oil",
+    "name": "Нефть с радужной плёнкой",
+    "category": "Стекло и жидкости"
+  },
+  {
+    "id": "fire_lava",
+    "name": "Лава",
+    "category": "Огонь и уголь"
+  },
+  {
+    "id": "fire_coal",
+    "name": "Уголь",
+    "category": "Огонь и уголь"
+  },
+  {
+    "id": "fire_embers",
+    "name": "Тлеющие угли",
+    "category": "Огонь и уголь"
+  },
+  {
+    "id": "organic_leather",
+    "name": "Кожа",
+    "category": "Органика"
+  },
+  {
+    "id": "organic_cork",
+    "name": "Пробка",
+    "category": "Органика"
+  },
+  {
+    "id": "organic_bark",
+    "name": "Кора дерева",
+    "category": "Органика"
+  },
+  {
+    "id": "organic_moss",
+    "name": "Мох",
+    "category": "Органика"
+  },
+  {
+    "id": "organic_soil",
+    "name": "Почва",
+    "category": "Органика"
+  },
+  {
+    "id": "organic_snow",
+    "name": "Снег",
+    "category": "Органика"
+  },
+  {
+    "id": "build_bricks",
+    "name": "Кирпичная кладка",
+    "category": "Строительные"
+  },
+  {
+    "id": "build_ceramic_tiles",
+    "name": "Керамическая плитка",
+    "category": "Строительные"
+  },
+  {
+    "id": "fabric_linen",
+    "name": "Лён",
+    "category": "Ткани"
+  },
+  {
+    "id": "fabric_denim",
+    "name": "Джинса",
+    "category": "Ткани"
+  },
+  {
+    "id": "fabric_velvet",
+    "name": "Бархат",
+    "category": "Ткани"
+  },
+  {
+    "id": "synthetic_rubber",
+    "name": "Резина",
+    "category": "Синтетика"
+  },
+  {
+    "id": "synthetic_plastic_glossy",
+    "name": "Пластик глянцевый",
+    "category": "Синтетика"
+  },
+  {
+    "id": "synthetic_plastic_matte",
+    "name": "Пластик матовый",
+    "category": "Синтетика"
+  },
+  {
+    "id": "synthetic_pearl",
+    "name": "Жемчуг",
+    "category": "Синтетика"
+  }
+]

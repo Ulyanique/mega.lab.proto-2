@@ -1,0 +1,243 @@
+{
+  "schema": "procmat/1",
+  "id": "metal_aluminum",
+  "name": "Алюминий шлифованный",
+  "category": "Металл",
+  "phys": {
+    "relief": 0.003,
+    "displacement": 0,
+    "autoAO": 0.5,
+    "tiling": 1,
+    "ior": 1.5,
+    "transmission": 0,
+    "thickness": 0,
+    "attenuationColor": "#ffffff",
+    "attenuationDistance": 0,
+    "clearcoat": 0,
+    "clearcoatRoughness": 0.1,
+    "sheen": 0,
+    "sheenRoughness": 0.5,
+    "sheenColor": "#ffffff",
+    "specular": 1,
+    "iridescence": 0,
+    "iridescenceIOR": 2,
+    "iridescenceThicknessMax": 650,
+    "anisotropy": 0.85,
+    "anisotropyRotation": 0,
+    "dispersion": 0,
+    "emissiveIntensity": 1
+  },
+  "nodes": [
+    {
+      "id": "micro",
+      "type": "noise",
+      "params": {
+        "scaleX": 220,
+        "scaleY": 220,
+        "octaves": 3,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 3
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 20
+    },
+    {
+      "id": "smudge",
+      "type": "noise",
+      "params": {
+        "scaleX": 4,
+        "scaleY": 4,
+        "octaves": 5,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 8
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 280
+    },
+    {
+      "id": "brush",
+      "type": "noise",
+      "params": {
+        "scaleX": 2,
+        "scaleY": 480,
+        "octaves": 3,
+        "lacunarity": 2,
+        "gain": 0.6,
+        "mode": 0,
+        "seed": 5
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 540
+    },
+    {
+      "id": "brush2",
+      "type": "noise",
+      "params": {
+        "scaleX": 3,
+        "scaleY": 190,
+        "octaves": 2,
+        "lacunarity": 2,
+        "gain": 0.5,
+        "mode": 0,
+        "seed": 12
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 800
+    },
+    {
+      "id": "scratches",
+      "type": "scratches",
+      "params": {
+        "density": 14,
+        "lines": 2,
+        "length": 0.9,
+        "width": 0.004,
+        "angle": 0,
+        "spread": 24,
+        "seed": 4
+      },
+      "inputs": {},
+      "x": 30,
+      "y": 1060
+    },
+    {
+      "id": "brushmix",
+      "type": "mix",
+      "params": {
+        "mode": 0,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "brush"
+        },
+        "b": {
+          "node": "brush2"
+        },
+        "fac": 0.4
+      },
+      "x": 296,
+      "y": 20
+    },
+    {
+      "id": "tint",
+      "type": "levels",
+      "params": {
+        "inMin": 0.3,
+        "inMax": 0.7,
+        "gamma": 1,
+        "outMin": 0.82,
+        "outMax": 1.06,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "brushmix"
+        }
+      },
+      "x": 562,
+      "y": 20
+    },
+    {
+      "id": "r0",
+      "type": "levels",
+      "params": {
+        "inMin": 0.3,
+        "inMax": 0.7,
+        "gamma": 1,
+        "outMin": 0.22,
+        "outMax": 0.36,
+        "clamp": true
+      },
+      "inputs": {
+        "v": {
+          "node": "brushmix"
+        }
+      },
+      "x": 562,
+      "y": 258
+    },
+    {
+      "id": "rough",
+      "type": "mix",
+      "params": {
+        "mode": 4,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "r0"
+        },
+        "b": {
+          "node": "scratches"
+        },
+        "fac": 0.18
+      },
+      "x": 828,
+      "y": 20
+    },
+    {
+      "id": "height",
+      "type": "mix",
+      "params": {
+        "mode": 5,
+        "clamp": true
+      },
+      "inputs": {
+        "a": {
+          "node": "brushmix"
+        },
+        "b": {
+          "node": "scratches"
+        },
+        "fac": 0.5
+      },
+      "x": 562,
+      "y": 496
+    },
+    {
+      "id": "tonemul",
+      "type": "mix",
+      "params": {
+        "mode": 1,
+        "clamp": true
+      },
+      "inputs": {
+        "a": "#c4c7ca",
+        "b": {
+          "node": "tint"
+        },
+        "fac": 1
+      },
+      "x": 828,
+      "y": 214
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "color": {
+          "node": "tonemul"
+        },
+        "roughness": {
+          "node": "rough"
+        },
+        "metalness": 1,
+        "height": {
+          "node": "height"
+        }
+      },
+      "x": 1094,
+      "y": 20
+    }
+  ]
+}

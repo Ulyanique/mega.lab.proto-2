@@ -24,7 +24,7 @@ export default function LibraryPanel() {
 
   useEffect(() => {
     if (tab !== "remote" || remote) return;
-    fetch("/api/remote?repo=mat.lab.proto-1&path=materials/index.json")
+    fetch("/upstream/mat.lab.proto-1/materials/index.json")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`upstream ${r.status}`))))
       .then((j: RemoteItem[]) => setRemote(j))
       .catch((e: Error) => setErr(e.message));
@@ -38,7 +38,7 @@ export default function LibraryPanel() {
   const importMat = async (it: RemoteItem) => {
     setBusy(it.id);
     try {
-      const doc = await fetch(`/api/remote?repo=mat.lab.proto-1&path=materials/${it.id}.json`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`upstream ${r.status}`))));
+      const doc = await fetch(`/upstream/mat.lab.proto-1/materials/${encodeURIComponent(it.id)}.json`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`upstream ${r.status}`))));
       const index = useLab.getState().graph.nodes.length;
       const id = addNode("mat.procmat", 180 + (index % 5) * 24, 120 + Math.floor(index / 5) * 24);
       useLab.getState().setParam(id, "doc", doc);
@@ -122,7 +122,7 @@ export default function LibraryPanel() {
       {tab === "remote" && (
         <div className="pad">
           <div className="dim" style={{ marginBottom: 8, lineHeight: 1.6 }}>
-            procmat/1 materials live from <span style={{ color: "var(--fg)" }}>mat.lab.proto-1</span> (GitHub raw, cached 10 min). The CPU adapter interprets the common nodes; unknown ones degrade (marked ≈).
+            Pinned MIT snapshot from <span style={{ color: "var(--fg)" }}>mat.lab.proto-1</span>, available offline. The CPU adapter interprets common procmat/1 nodes; unsupported nodes degrade (marked ≈).
           </div>
           {err && <div className="bad">{err}</div>}
           {!remote && !err && <div className="dim">loading catalog …</div>}

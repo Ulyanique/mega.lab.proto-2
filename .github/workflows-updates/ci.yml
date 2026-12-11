@@ -1,0 +1,45 @@
+# Handoff proposal only: the user manually copies this file to
+# .github/workflows/ci.yml when they want to activate GitHub Actions.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Start production server
+        run: npm start -- --hostname 127.0.0.1 > /tmp/labs-hub-next.log 2>&1 &
+      - name: Wait for server
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/ >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/labs-hub-next.log
+          exit 1
+      - name: Visual smoke test (bundled Sparticuz Chromium)
+        run: npm run test:visual
+      - name: Upload visual screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-smoke-screenshots
+          path: artifacts/visual/
+          if-no-files-found: ignore

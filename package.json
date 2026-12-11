@@ -7,7 +7,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/kernel/noise.test.ts src/lib/classify.test.ts"
+    "test": "tsx --test src/kernel/noise.test.ts src/kernel/procmat.test.ts src/lib/classify.test.ts src/lib/bundledOverview.test.ts",
+    "test:visual": "node scripts/visual-smoke.mjs"
   },
   "dependencies": {
     "@types/three": "^0.187.0",
@@ -21,6 +22,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
     "@types/pg": "8.18.0",
@@ -29,6 +31,7 @@
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.4.6",
+    "playwright-core": "^1.66.0",
     "postcss": "8.5.23",
     "tailwindcss": "4.1.17",
     "tsx": "^4.23.15",
