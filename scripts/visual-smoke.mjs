@@ -40,6 +40,25 @@ try {
   await page.locator(".nd").filter({ hasText: /ISO 15.*6204/ }).waitFor({ state: "visible", timeout: 30_000 });
   await page.screenshot({ path: resolve(outputDir, "lab-home.png"), fullPage: true });
 
+  await page.getByRole("button", { name: "Environment settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Environment settings" });
+  await settings.waitFor({ state: "visible" });
+  await settings.getByLabel("Taskbar position").selectOption("left");
+  assert.match(await page.locator(".dock-shell").getAttribute("class") ?? "", /taskbar-left/);
+  await settings.getByLabel("Taskbar position").selectOption("bottom");
+  await settings.getByRole("button", { name: "Compact" }).click();
+  assert.match(await page.locator(".shell").getAttribute("class") ?? "", /density-compact/);
+  await settings.getByRole("button", { name: "Comfortable" }).click();
+  const workspaceName = settings.getByLabel("Save current layout as");
+  await workspaceName.fill("Smoke Layout");
+  await settings.getByRole("button", { name: "Save", exact: true }).click();
+  const savedWorkspace = settings.locator(".settings-workspace").filter({ hasText: "Smoke Layout" });
+  await savedWorkspace.waitFor({ state: "visible" });
+  page.once("dialog", (dialog) => void dialog.accept());
+  await savedWorkspace.getByRole("button", { name: "Delete Smoke Layout" }).click();
+  await savedWorkspace.waitFor({ state: "detached" });
+  await settings.getByRole("button", { name: "Done" }).click();
+
   await page.getByRole("button", { name: "⌘K" }).click();
   await page.getByPlaceholder("command, workspace, node …").waitFor({ state: "visible" });
   await page.screenshot({ path: resolve(outputDir, "command-palette.png"), fullPage: true });
@@ -120,9 +139,7 @@ try {
   await tabFloating.locator(".floating-drag-handle").dragTo(tabDropTarget, { targetPosition: { x: Math.floor(tabDropBounds.width / 2), y: Math.floor(tabDropBounds.height / 2) } });
   await tabFloating.waitFor({ state: "detached" });
   await page.locator(".tab-strip").waitFor({ state: "visible" });
-  const shell = page.locator(".dock-shell");
-  for (let i = 0; i < 4; i++) await page.locator(".taskbar-move").click();
-  assert.match(await shell.getAttribute("class") ?? "", /taskbar-bottom/);
+  assert.match(await page.locator(".dock-shell").getAttribute("class") ?? "", /taskbar-bottom/);
 
   assert.deepEqual(pageErrors, [], `unexpected browser errors: ${pageErrors.join("; ")}`);
   assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join("; ")}`);

@@ -245,12 +245,9 @@ function FloatingFrame({ window: win }: { window: FloatingWindow }) {
 function Taskbar({ side }: { side: TaskbarSide }) {
   const floating = useLab((s) => s.floating);
   const workspaceId = useLab((s) => s.workspaceId);
-  const { openPanel, focusFloating, setTaskbarSide } = useLab.getState();
-  const sides: TaskbarSide[] = ["bottom", "left", "top", "right"];
-  const next = sides[(sides.indexOf(side) + 1) % sides.length];
+  const { openPanel, focusFloating } = useLab.getState();
   return (
     <div className={`taskbar taskbar-${side}`}>
-      <button className="taskbar-move" title={`Move taskbar to ${next}`} onClick={() => setTaskbarSide(next)}>⠿</button>
       {floating.filter((window) => window.minimized).map((window) => (
         <button key={`${workspaceId}-${window.id}`} className="taskbar-item minimized" title={`Restore ${PANELS.find((p) => p.id === window.panel)?.title ?? window.panel}`} onClick={() => focusFloating(window.id)}>
           {PANELS.find((p) => p.id === window.panel)?.title ?? window.panel}

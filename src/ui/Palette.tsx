@@ -48,18 +48,6 @@ export default function Palette() {
     const st = useLab.getState();
     const list: Cmd[] = [];
     st.workspaces.forEach((w) => list.push({ id: `ws-${w.id}`, label: `Workspace: ${w.name}`, hint: w.builtin ? "built-in" : "custom", run: () => st.setWorkspace(w.id) }));
-    list.push({
-      id: "ws-save",
-      label: "Workspace: save current layout as …",
-      run: async () => {
-        const n = window.prompt("Workspace name");
-        if (n) await st.saveWorkspaceAs(n);
-      },
-    });
-    list.push({ id: "ws-reset", label: "Workspace: reset layout", run: () => st.resetWorkspace() });
-    st.workspaces
-      .filter((w) => !w.builtin)
-      .forEach((w) => list.push({ id: `ws-del-${w.id}`, label: `Workspace: delete “${w.name}”`, run: () => st.deleteWorkspace(w.id) }));
     PANELS.forEach((p) =>
       list.push({
         id: `pn-${p.id}`,

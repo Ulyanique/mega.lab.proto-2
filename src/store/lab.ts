@@ -35,6 +35,7 @@ interface LabState {
   projects: ProjectMeta[];
   projectId: string;
   palette: boolean;
+  density: "comfortable" | "compact";
   hydrated: boolean;
   toast: string | null;
 
@@ -89,6 +90,7 @@ interface LabState {
   openPanel: (panel: PanelId) => void;
   setTaskbarSide: (side: TaskbarSide) => void;
   setPalette: (v: boolean) => void;
+  setDensity: (density: "comfortable" | "compact") => void;
 }
 
 const LS = {
@@ -194,6 +196,7 @@ export const useLab = create<LabState>((set, get) => {
     projects: [],
     projectId: "default",
     palette: false,
+    density: "comfortable",
     hydrated: false,
     toast: null,
 
@@ -205,6 +208,8 @@ export const useLab = create<LabState>((set, get) => {
     hydrate: async () => {
       if (get().hydrated) return;
       const layoutVersion = LS.get<number>("lab.ws.layoutVersion", 1);
+      const storedDensity = LS.get<unknown>("lab.ui.density", "comfortable");
+      const density = storedDensity === "compact" ? "compact" : "comfortable";
       const builtins = builtinWorkspaces().map((workspace) => {
         const saved = LS.get<unknown>(`lab.ws.${workspace.id}`, null);
         const layout = normalizeWorkspaceLayout(saved, workspace.dock);
@@ -254,7 +259,7 @@ export const useLab = create<LabState>((set, get) => {
       const focusedTargets = initialSelection
         ? targetsFor(graph, initialSelection, { v: get().viewTarget, i: get().imageTarget }, projectDocument.groups)
         : {};
-      set({ graph, graphId, groupPath: [], projectDocument, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, floating: cur.floating, taskbarSide: cur.taskbarSide, selected: initialSelection, selectedNodes: initialSelection ? [initialSelection] : [], ...focusedTargets, hydrated: true });
+      set({ graph, graphId, groupPath: [], projectDocument, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, floating: cur.floating, taskbarSide: cur.taskbarSide, density, selected: initialSelection, selectedNodes: initialSelection ? [initialSelection] : [], ...focusedTargets, hydrated: true });
       evaluate(graph, projectDocument.groups);
     },
 
@@ -732,6 +737,10 @@ export const useLab = create<LabState>((set, get) => {
 
     setTaskbarSide: (side) => touchLayout({ taskbarSide: side }),
     setPalette: (v) => set({ palette: v }),
+    setDensity: (density) => {
+      LS.set("lab.ui.density", density);
+      set({ density });
+    },
   };
 });
 
