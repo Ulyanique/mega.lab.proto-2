@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureSchema } from "@/db/ensure";
 import { savedDocs } from "@/db/schema";
+import { isSameOriginRequest } from "@/lib/request-security";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ kind: string }
 }
 
 export async function PUT(req: Request, ctx: { params: Promise<{ kind: string }> }) {
+  if (!isSameOriginRequest(req)) return NextResponse.json({ error: "same-origin request required" }, { status: 403 });
   const kind = await kindOf(ctx);
   if (!kind) return NextResponse.json({ error: "unknown kind" }, { status: 404 });
   const body = (await req.json()) as { id?: string; name?: string; data?: unknown };
@@ -49,6 +51,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ kind: string }>
 }
 
 export async function DELETE(req: Request, ctx: { params: Promise<{ kind: string }> }) {
+  if (!isSameOriginRequest(req)) return NextResponse.json({ error: "same-origin request required" }, { status: 403 });
   const kind = await kindOf(ctx);
   if (!kind) return NextResponse.json({ error: "unknown kind" }, { status: 404 });
   const id = new URL(req.url).searchParams.get("id");
