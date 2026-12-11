@@ -8,9 +8,12 @@ Status legend: ☐ planned · ◐ partially done (what exists is noted).
 The target is a modular creative runtime, not a monolithic engine. Modules may be adapters, license-compatible upstream implementations, or first-party implementations; no capability has to be imported from another repository. Repositories become installable modules only after license/provenance review, contract conformance, and revision pinning. Stable contracts let independent projects connect cross-domain work (for example, guitar geometry + string physics + audio synthesis) without sharing mutable internals. Keep discovery (`lab.contract.json`) separate from execution; use domain runtimes for game, rendering, image, geometry and audio. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for boundaries, module lifecycle and migration phases.
 
 Recommended order before adding more domains:
-1. Stabilize serializable contract schemas and conformance tests.
-2. Add project dependency lock/provenance and reusable subgraphs.
-3. Extract a small SDK and isolate CPU modules in workers; then add GPU/game/audio backends by need.
+1. ✅ Stabilize serializable value contracts and conformance tests for all ten current graph-port types.
+2. **Make the project the saved application bundle:** versioned project schema + migrations from graph-only saves; multiple graphs/entry points; module and implementation pins; assets/settings; whole-project import/export.
+3. **Make graph composition and extension real:** reusable subgraphs exposed as group nodes; a logical node capability can have several pinned implementations; project templates select their graphs/modules; one contextual action registry enables adding any available compatible node anywhere.
+4. Extract a small SDK and isolate CPU modules in workers; then add GPU/game/audio backends by need.
+
+The target model is explicit: projects own apps and their graphs; graphs can contain reusable group instances; implementation choices are pinned per project; app presets are editable project templates. Context menus and the searchable palette are two surfaces over the same node/action registry, not separate hard-coded lists.
 
 ## 0 · What exists today (v0.1)
 
@@ -20,7 +23,19 @@ Recommended order before adding more domains:
 - First-person game with an **infinite, deterministic** procedural world driven live by the graph (terrain → splat materials → trees/rocks → ISO "relics" → campfires/weather → day/night).
 - `procmat/1` import from `mat.lab.*` (CPU, approximate).
 
-## 1 · Game (priority)
+## 1 · Project, implementations & composition (foundational priority)
+
+Current behavior is still graph-centric: saves persist one `Graph`, node implementations are hard-coded in the in-process registry, and the command palette is the main general-purpose node insertion surface. It is not yet a multi-graph project runtime or a third-party plugin system.
+
+- ☐ Define `lab.project/1` as the portable application bundle: project metadata, one or more graphs, entry graph/template, reusable group definitions, module lock with exact implementation pins, asset references and project settings. Keep workspace/editor layout separable from executable project content.
+- ☐ Migrate current graph-only local/DB saves and `.lab.json` imports as a one-graph project without data loss; add validated project save/load/import/export and round-trip conformance tests.
+- ☐ Separate logical node capability/port contract from implementation identity. Allow multiple implementations (e.g. water/fire algorithms and sound generators) to coexist; present compatible choices and pin the selected implementation per project/node. Never silently substitute a different implementation when a pin cannot resolve.
+- ☐ Define project templates as editable starter bundles of graphs, module choices, settings and entry points—not as separate hard-coded application kinds. Support multiple graphs/programs within one project.
+- ☐ Implement group nodes as reusable nested graphs with explicit typed input/output interfaces, per-instance parameters, stable references, evaluation semantics, and promote/ungroup operations.
+- ☐ Add a shared contextual action registry for the searchable palette, canvas/node/edge/panel context menus and keyboard shortcuts. It must support inserting any available compatible node at arbitrary positions and insertion between selected nodes, plus standard graph actions, with accessible keyboard navigation.
+- ☐ Test large composed graphs, unresolved module pins, missing group definitions, schema migrations, and compatibility between implementations before making installable external plugins executable.
+
+## 2 · Game (priority)
 
 - ☐ **LOD + skirts** for terrain chunks (today: one resolution, view distance 3–9 chunks).
 - ☐ **Chunk generation in Web Workers** (heightmaps + splat + props off the main thread, transferable buffers).
@@ -35,7 +50,7 @@ Recommended order before adding more domains:
 - ☐ Spherical worlds: `ProceduralPlanets` quadtree LOD as an alternative `terrain/2` contract.
 - ☐ WebGPU renderer path (`abyssal-garden`, `solstice` Nanite/Lumen ideas) behind a capability flag.
 
-## 2 · Contracts & integration of other repositories
+## 3 · Contracts & integration of other repositories
 
 - ☐ **`lab.bridge/1`** — `postMessage` protocol so that an embedded repo demo can *consume* and *provide* contract values (textures, meshes, fx specs) live; today the Embed panel only hosts a page.
 - ☐ `@labs/contract` package: TypeScript types + JSON Schema + validators for `lab.contract.json`; CLI `npx labs-contract check` for every repo (CI-friendly).
@@ -53,7 +68,7 @@ Recommended order before adding more domains:
   - Rust crates (`*craft`, `solstice`) as WASM modules behind the same contract (stack-agnostic execution: JS / WASM / WebGPU / iframe / remote worker).
 - ☐ Knowledge-graph view (`archon.lab`, `mindmap.lab`): visualise repos ↔ capabilities ↔ contracts as nodes; click to adopt.
 
-## 3 · Lab / editor
+## 4 · Lab / editor
 
 - ☐ Undo/redo, copy/paste, multi-select & box-select, node groups (sub-graphs exposed as new nodes), comments/frames, minimap.
 - ☐ Drag-to-dock (drop on panel edges), tab groups, floating panels, per-workspace graph focus, multi-monitor detach.
@@ -64,7 +79,7 @@ Recommended order before adding more domains:
 - ☐ Live collaboration (CRDT on graphs), roles, auth, project sharing links.
 - ☐ Node LOD for performance: partial evaluation only for visible targets.
 
-## 4 · Quality
+## 5 · Quality
 
 - ☐ Tests: kernel unit tests (noise determinism, tileability, part geometry), API tests for sync, Playwright smoke test of the dock.
 - ☐ Accessibility pass (keyboard operation of the dock, focus rings), localisation (ru/en).

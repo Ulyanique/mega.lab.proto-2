@@ -50,6 +50,12 @@ A project is a versioned document containing:
 
 The graph IR is engine-neutral. It describes node IDs, typed ports, parameters, edges, exposed subgraph ports, and execution annotations. It must not contain Three.js objects or browser-only resources. Graphs can be compiled into specialized plans without changing their saved representation.
 
+A **project is the saved application**, not just the currently visible graph. Its versioned document owns one or more named graphs, an entry point/application template, reusable subgraphs, selected implementation choices, a pinned module lock, portable assets, and project-level settings. A graph is one executable/editor surface inside that project. The currently active graph is only editor state. Save, load, import and export operate on the whole project bundle; migrations must continue to read legacy graph-only saves as a one-graph project.
+
+Projects may describe very different applications: a game template can select one set of modules and entry graphs, while an audio tool or a node-authored program selects another. A project template is a starting bundle of graphs, module pins, settings and presentation metadata; it is not a special runtime or a hard-coded list of allowed nodes. Projects can therefore be extended after creation with any compatible node/module available to the host.
+
+Reusable group nodes are graph composition, not a visual-only frame. A group owns a subgraph and declares typed input/output interface ports; instances reference that definition and carry per-instance parameters. The compiler evaluates the nested graph with explicit inputs and outputs, and the project serializer stores the definition once. Promote-to-group and inline/ungroup operations must preserve edge semantics and stable IDs. Cycles remain governed by the graph execution model; grouping is not a way to hide illegal feedback.
+
 Use DAG evaluation for deterministic, acyclic authoring graphs. Feedback is explicit: audio feedback uses a delay/block boundary, while game systems read state at tick N and write state for tick N+1. Hidden cycles are invalid. Time, sample rate and coordinate space are explicit inputs where they matter.
 
 ### 2. Contracts and asset registry
@@ -77,7 +83,7 @@ Keep two concepts separate:
 - `lab.contract.json` describes a repository's declared capabilities for **discovery**; it is safe to read during sync and does not imply execution permission.
 - A future `lab.module.json` describes an **installable package**: module ID/version, source repository and immutable revision, license, entries, provided/consumed contracts, runtime backend, permissions, and conformance tests.
 
-A project lock entry pins `{moduleId, version, repository, commit, integrity, license}`. A graph node references a namespaced type such as `flora.trees/generator@1`, not a repo branch name. One repository may publish several modules; one module may provide many nodes and assets.
+A project lock entry pins `{moduleId, version, repository, commit, integrity, license}`. A graph node references a stable logical capability and a concrete implementation identity, not a repo branch name. Keep the port/parameter contract stable at the logical node boundary while allowing multiple providers (for example, two water solvers or fire renderers) to implement it. The project pins the selected implementation per node or implementation slot, including module version/revision and required runtime backend; switching implementations is an explicit compatibility-checked operation, not a hidden parameter that silently changes semantics. A missing pinned implementation is reported as unresolved and must not silently fall back to a different provider. One repository may publish several modules; one module may provide many implementations and assets.
 
 Install/adopt flow:
 
@@ -94,6 +100,7 @@ Do not automatically vendor a repository merely because its score is high. Scori
 
 The SDK should eventually expose only stable contracts and host APIs, not imports from `src/ui`, Zustand, or a specific renderer. A module can contain:
 
+- one or more implementations for a logical node capability (including different algorithms/backends with the same declared port contract);
 - node schemas and parameter UI descriptors;
 - pure functions, stateful systems or DSP processors;
 - assets, presets, fixtures, documentation and licenses;
@@ -126,7 +133,7 @@ Each plan reports errors, timing, memory and capability fallback through the sam
 
 ### 6. Domain engines and editors
 
-Domain engines consume/produce contracts and can be used independently:
+Domain engines consume/produce contracts and can be used independently. The editor must make the entire registered node set extensible: any compatible node can be inserted into a graph at a chosen location, not only in a fixed starter chain. A single action/command registry should power the searchable palette, graph-canvas context menu, node/edge context menus, panel menus and keyboard shortcuts. Context actions are contextual (for example, add a compatible node at this position, insert between selected nodes, group selection, duplicate, delete, connect/disconnect, save/export), permission-checked and keyboard accessible; adding a plugin should make its eligible nodes discoverable without bespoke UI code.
 
 - **Geometry/CAD:** parametric parts, assemblies, constraints, mesh/B-rep export and manufacturing metadata.
 - **Imaging:** import, layers, procedural textures, compositing, color management, painting and texture baking.
