@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
 import { NODE_MAP } from "@/kernel/nodes";
 import { ViewEngine } from "../viewEngine";
+import { supportsThreeShaderPrecision } from "../webglSupport";
 import { useResult, useSize } from "../hooks";
 
 export default function ViewportPanel() {
@@ -21,11 +22,11 @@ export default function ViewportPanel() {
 
     try {
       const gl = element.getContext("webgl2", { antialias: true }) ?? element.getContext("webgl", { antialias: true });
-      if (!gl || !gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)) {
-        window.setTimeout(() => setRendererError("3D preview unavailable: WebGL shader precision is unsupported in this browser."), 0);
+      if (!gl || !supportsThreeShaderPrecision(gl)) {
+        window.setTimeout(() => setRendererError("3D preview unavailable: this browser does not provide the shader precision required by Three.js."), 0);
         return;
       }
-      const engine = new ViewEngine(element);
+      const engine = new ViewEngine(element, gl);
       eng.current = engine;
       return () => {
         engine.dispose();

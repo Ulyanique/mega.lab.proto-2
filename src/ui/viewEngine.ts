@@ -31,8 +31,8 @@ export class ViewEngine {
   private hemi = new THREE.HemisphereLight(0xffffff, 0x202028, 0.35);
   private volumeFx = false;
 
-  constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  constructor(private canvas: HTMLCanvasElement, context: WebGLRenderingContext | WebGL2RenderingContext) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const pm = new THREE.PMREMGenerator(this.renderer);
