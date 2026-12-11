@@ -8,7 +8,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "contracts:check": "tsx scripts/check-contracts.ts",
-    "test": "tsx --test src/game/relic.test.ts src/kernel/noise.test.ts src/kernel/portable.test.ts src/kernel/project.test.ts src/kernel/procmat.test.ts src/kernel/upstream/parts-lab-4/adapter.test.ts src/ui/webglSupport.test.ts src/store/dock.test.ts src/lib/classify.test.ts src/lib/bundledOverview.test.ts",
+    "test": "tsx --test src/game/relic.test.ts src/kernel/noise.test.ts src/kernel/portable.test.ts src/kernel/project.test.ts src/kernel/procmat.test.ts src/kernel/upstream/parts-lab-4/adapter.test.ts src/ui/webglSupport.test.ts src/store/dock.test.ts src/store/projects.test.ts src/lib/classify.test.ts src/lib/bundledOverview.test.ts",
     "test:visual": "node scripts/visual-smoke.mjs"
   },
   "dependencies": {

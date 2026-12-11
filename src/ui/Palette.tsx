@@ -84,6 +84,47 @@ export default function Palette() {
     st.projects.forEach((p) => list.push({ id: `pj-${p.id}`, label: `Project: open “${p.name}”`, run: () => st.openProject(p.id) }));
     list.push({ id: "pj-new", label: "Project: new from starter", run: () => st.loadGraph(starterGraph()) });
     list.push({
+      id: "gr-create",
+      label: "Graph: create…",
+      run: () => {
+        const n = window.prompt("Graph name", "New graph");
+        if (n) useLab.getState().createGraph(n);
+      },
+    });
+    list.push({
+      id: "gr-rename",
+      label: "Graph: rename current…",
+      run: () => {
+        const current = useLab.getState();
+        const n = window.prompt("Graph name", current.graph.name);
+        if (n) current.renameGraph(n);
+      },
+    });
+    st.projectDocument.graphs.forEach((item) => {
+      list.push({
+        id: `gr-open-${item.id}`,
+        label: `Graph: open “${item.graph.name}”`,
+        hint: `${item.id === st.projectDocument.application.entryGraphId ? "application entry · " : ""}${item.id === st.graphId ? "current" : ""}`,
+        run: () => useLab.getState().switchGraph(item.id),
+      });
+    });
+    list.push({
+      id: "gr-entry",
+      label: "Graph: use current as application entry",
+      hint: st.graphId === st.projectDocument.application.entryGraphId ? "current entry" : "",
+      run: () => useLab.getState().setEntryGraph(useLab.getState().graphId),
+    });
+    if (st.projectDocument.graphs.length > 1) {
+      list.push({
+        id: "gr-delete",
+        label: "Graph: delete current…",
+        run: () => {
+          const current = useLab.getState();
+          if (window.confirm(`Delete graph “${current.graph.name}”?`)) current.deleteGraph(current.graphId);
+        },
+      });
+    }
+    list.push({
       id: "pj-export",
       label: "Project: export project bundle",
       run: () => {
@@ -109,7 +150,7 @@ export default function Palette() {
     );
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.workspaces, s.projects, s.graph.res, s.palette]);
+  }, [s.workspaces, s.projects, s.graph.res, s.graphId, s.projectDocument, s.palette]);
 
   const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = cmds.filter((c) => toks.every((t) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(t))).slice(0, 60);

@@ -18,6 +18,7 @@ interface ProjectMeta {
 
 interface LabState {
   graph: Graph;
+  graphId: string;
   projectDocument: ProjectDocument;
   selected: string | null;
   viewTarget: string | null;
@@ -44,6 +45,11 @@ interface LabState {
   setRes: (res: number) => void;
   loadGraph: (g: Graph, projectId?: string) => void;
   loadProjectDocument: (raw: unknown, projectId?: string) => void;
+  switchGraph: (graphId: string) => void;
+  createGraph: (name: string) => void;
+  renameGraph: (name: string) => void;
+  deleteGraph: (graphId: string) => void;
+  setEntryGraph: (graphId: string) => void;
   select: (id: string | null) => void;
   // projects
   saveProject: (name?: string) => Promise<void>;
@@ -102,21 +108,28 @@ function targetsFor(graph: Graph, id: string | null, prev: { v: string | null; i
 }
 
 export const useLab = create<LabState>((set, get) => {
+  const scheduleProjectSave = () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const latest = get();
+      void putDoc("project", latest.projectId, latest.projectDocument.name, latest.projectDocument);
+    }, 1500);
+  };
+
   const commit = (graph: Graph, evaluateNow = true, persist = true) => {
     const s = get();
     const current = s.projectDocument;
-    const graphs = current.graphs.map((item) => item.id === current.application.entryGraphId ? { ...item, graph } : item);
-    const projectDocument = { ...current, name: graph.name || current.name, graphs };
+    const found = current.graphs.some((item) => item.id === s.graphId);
+    const graphs = found
+      ? current.graphs.map((item) => item.id === s.graphId ? { ...item, graph } : item)
+      : [...current.graphs, { id: s.graphId, graph }];
+    const projectDocument = { ...current, graphs };
     set({ graph, projectDocument });
     if (evaluateNow) scheduleEvaluate(graph);
     if (persist) {
       LS.set("lab.graph", graph); // legacy recovery path
       LS.set("lab.projectDocument", projectDocument);
-      if (saveTimer) clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        const latest = get();
-        void putDoc("project", latest.projectId, latest.projectDocument.name, latest.projectDocument);
-      }, 1500);
+      scheduleProjectSave();
     }
   };
 
@@ -137,6 +150,7 @@ export const useLab = create<LabState>((set, get) => {
 
   return {
     graph: starterGraph(),
+    graphId: "main",
     projectDocument: createProject(starterGraph()),
     selected: null,
     viewTarget: "scene",
@@ -194,9 +208,13 @@ export const useLab = create<LabState>((set, get) => {
         const legacyGraph = LS.get<Graph | null>("lab.graph", null);
         projectDocument = migrateProject(legacyGraph ?? starterGraph(), { id: projectId });
       }
-      const graph = entryGraph(projectDocument);
+      const rememberedGraphId = LS.get<string>(`lab.graph.${projectId}`, projectDocument.application.entryGraphId);
+      const activeGraph = projectDocument.graphs.find((item) => item.id === rememberedGraphId);
+      const graphId = activeGraph?.id ?? projectDocument.application.entryGraphId;
+      const graph = activeGraph?.graph ?? entryGraph(projectDocument);
       if (!projects.some((p) => p.id === projectId)) projects = [...projects, { id: projectId, name: projectDocument.name }];
       LS.set("lab.projectDocument", projectDocument);
+      LS.set(`lab.graph.${projectId}`, graphId);
       const wsId = LS.get<string>("lab.ws", "lab");
       const workspaces = [...builtins, ...custom];
       const cur = workspaces.find((x) => x.id === wsId) ?? workspaces[0];
@@ -204,7 +222,7 @@ export const useLab = create<LabState>((set, get) => {
       const focusedTargets = initialSelection
         ? targetsFor(graph, initialSelection, { v: get().viewTarget, i: get().imageTarget })
         : {};
-      set({ graph, projectDocument, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, selected: initialSelection, ...focusedTargets, hydrated: true });
+      set({ graph, graphId, projectDocument, projects, projectId, workspaces, workspaceId: cur.id, dock: cur.dock, selected: initialSelection, ...focusedTargets, hydrated: true });
       evaluate(graph);
     },
 
@@ -293,8 +311,9 @@ export const useLab = create<LabState>((set, get) => {
     loadGraph: (g, projectId) => {
       const id = projectId ?? get().projectId;
       const projectDocument = createProject(g, id, g.name);
-      set({ projectId: id, projectDocument, selected: null, viewTarget: null, imageTarget: null });
+      set({ projectId: id, graphId: "main", projectDocument, selected: null, viewTarget: null, imageTarget: null });
       LS.set("lab.project", id);
+      LS.set(`lab.graph.${id}`, "main");
       commit(g);
       const first = g.nodes.find((n) => n.type === "out.scene") ?? g.nodes[0];
       if (first) get().select(first.id);
@@ -305,9 +324,13 @@ export const useLab = create<LabState>((set, get) => {
         const projectDocument = migrateProject(raw, projectId ? { id: projectId } : {});
         const id = projectId ?? projectDocument.id;
         const normalized = { ...projectDocument, id };
-        const graph = entryGraph(normalized);
-        set({ projectId: id, projectDocument: normalized, selected: null, viewTarget: null, imageTarget: null });
+        const rememberedId = LS.get<string>(`lab.graph.${id}`, normalized.application.entryGraphId);
+        const active = normalized.graphs.find((item) => item.id === rememberedId);
+        const graphId = active?.id ?? normalized.application.entryGraphId;
+        const graph = active?.graph ?? entryGraph(normalized);
+        set({ projectId: id, graphId, projectDocument: normalized, selected: null, viewTarget: null, imageTarget: null });
         LS.set("lab.project", id);
+        LS.set(`lab.graph.${id}`, graphId);
         commit(graph);
         set((state) => ({ projects: state.projects.some((p) => p.id === id) ? state.projects.map((p) => p.id === id ? { ...p, name: normalized.name } : p) : [...state.projects, { id, name: normalized.name }] }));
         const first = graph.nodes.find((n) => n.type === "out.scene") ?? graph.nodes[0];
@@ -315,6 +338,75 @@ export const useLab = create<LabState>((set, get) => {
       } catch (error) {
         get().say(error instanceof Error ? error.message : "invalid project document");
       }
+    },
+
+    switchGraph: (graphId) => {
+      const item = get().projectDocument.graphs.find((candidate) => candidate.id === graphId);
+      if (!item || graphId === get().graphId) return;
+      set({ graphId, graph: item.graph, selected: null, viewTarget: null, imageTarget: null });
+      LS.set(`lab.graph.${get().projectId}`, graphId);
+      LS.set("lab.graph", item.graph);
+      evaluate(item.graph);
+      const first = item.graph.nodes.find((node) => node.type === "out.scene") ?? item.graph.nodes[0];
+      if (first) get().select(first.id);
+    },
+
+    createGraph: (name) => {
+      const s = get();
+      const title = name.trim() || "Untitled graph";
+      let id = `g-${uid()}`;
+      while (s.projectDocument.graphs.some((item) => item.id === id)) id = `g-${uid()}`;
+      const graph: Graph = { name: title, res: s.graph.res, nodes: [], edges: [] };
+      const projectDocument = { ...s.projectDocument, graphs: [...s.projectDocument.graphs, { id, graph }] };
+      set({ graphId: id, graph, projectDocument, selected: null, viewTarget: null, imageTarget: null });
+      LS.set(`lab.graph.${s.projectId}`, id);
+      LS.set("lab.projectDocument", projectDocument);
+      LS.set("lab.graph", graph);
+      scheduleProjectSave();
+      evaluate(graph);
+    },
+
+    renameGraph: (name) => {
+      const title = name.trim();
+      if (!title) return;
+      const s = get();
+      const graph = { ...s.graph, name: title };
+      const projectDocument = { ...s.projectDocument, graphs: s.projectDocument.graphs.map((item) => item.id === s.graphId ? { ...item, graph } : item) };
+      set({ graph, projectDocument });
+      LS.set("lab.projectDocument", projectDocument);
+      LS.set("lab.graph", graph);
+      scheduleProjectSave();
+    },
+
+    deleteGraph: (graphId) => {
+      const s = get();
+      if (s.projectDocument.graphs.length < 2) return get().say("a project must keep at least one graph");
+      const index = s.projectDocument.graphs.findIndex((item) => item.id === graphId);
+      if (index < 0) return;
+      const remaining = s.projectDocument.graphs.filter((item) => item.id !== graphId);
+      const fallback = remaining[Math.min(index, remaining.length - 1)];
+      const entryGraphId = s.projectDocument.application.entryGraphId === graphId ? fallback.id : s.projectDocument.application.entryGraphId;
+      const projectDocument = { ...s.projectDocument, application: { ...s.projectDocument.application, entryGraphId }, graphs: remaining };
+      const switching = s.graphId === graphId;
+      set({ projectDocument, ...(switching ? { graphId: fallback.id, graph: fallback.graph, selected: null, viewTarget: null, imageTarget: null } : {}) });
+      if (switching) {
+        LS.set(`lab.graph.${s.projectId}`, fallback.id);
+        LS.set("lab.graph", fallback.graph);
+        evaluate(fallback.graph);
+        const first = fallback.graph.nodes.find((node) => node.type === "out.scene") ?? fallback.graph.nodes[0];
+        if (first) get().select(first.id);
+      }
+      LS.set("lab.projectDocument", projectDocument);
+      scheduleProjectSave();
+    },
+
+    setEntryGraph: (graphId) => {
+      const s = get();
+      if (!s.projectDocument.graphs.some((item) => item.id === graphId)) return;
+      const projectDocument = { ...s.projectDocument, application: { ...s.projectDocument.application, entryGraphId: graphId } };
+      set({ projectDocument });
+      LS.set("lab.projectDocument", projectDocument);
+      scheduleProjectSave();
     },
 
     select: (id) => {
@@ -326,11 +418,11 @@ export const useLab = create<LabState>((set, get) => {
       const s = get();
       const nm = name ?? s.projectDocument.name;
       const id = name && name !== s.projectDocument.name ? `p-${uid()}` : s.projectId;
-      const graph = { ...s.graph, name: nm };
-      const projectDocument = { ...s.projectDocument, id, name: nm, graphs: s.projectDocument.graphs.map((item) => item.id === s.projectDocument.application.entryGraphId ? { ...item, graph } : item) };
-      set({ graph, projectDocument, projectId: id, projects: s.projects.some((p) => p.id === id) ? s.projects.map((p) => (p.id === id ? { ...p, name: nm } : p)) : [...s.projects, { id, name: nm }] });
+      const projectDocument = { ...s.projectDocument, id, name: nm };
+      set({ projectDocument, projectId: id, projects: s.projects.some((p) => p.id === id) ? s.projects.map((p) => (p.id === id ? { ...p, name: nm } : p)) : [...s.projects, { id, name: nm }] });
       LS.set("lab.project", id);
-      LS.set("lab.graph", graph);
+      LS.set(`lab.graph.${id}`, s.graphId);
+      LS.set("lab.graph", s.graph);
       LS.set("lab.projectDocument", projectDocument);
       await putDoc("project", id, nm, projectDocument);
       get().say(`saved “${nm}”`);
