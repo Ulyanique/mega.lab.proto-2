@@ -72,6 +72,28 @@ export interface Workspace {
   builtin?: boolean;
 }
 
+/** Upgrade only the untouched v1 World layout; preserve user-arranged docks. */
+export function migrateDefaultWorldDock(saved: Dock, currentDefault: Dock): Dock {
+  if (
+    saved.t !== "split" ||
+    saved.dir !== "h" ||
+    Math.abs(saved.ratio - 0.62) > 0.001 ||
+    saved.a.t !== "leaf" ||
+    saved.a.panel !== "game" ||
+    saved.b.t !== "split" ||
+    saved.b.dir !== "v" ||
+    Math.abs(saved.b.ratio - 0.6) > 0.001 ||
+    saved.b.a.t !== "leaf" ||
+    saved.b.a.panel !== "nodes" ||
+    saved.b.b.t !== "leaf" ||
+    saved.b.b.panel !== "inspector" ||
+    currentDefault.t !== "split" ||
+    currentDefault.b.t !== "split"
+  ) return saved;
+
+  return { ...saved, ratio: currentDefault.ratio, b: { ...saved.b, ratio: currentDefault.b.ratio } };
+}
+
 export function builtinWorkspaces(): Workspace[] {
   return [
     {
@@ -84,7 +106,7 @@ export function builtinWorkspaces(): Workspace[] {
       id: "world",
       name: "World",
       builtin: true,
-      dock: split("h", 0.62, leaf("game"), split("v", 0.6, leaf("nodes"), leaf("inspector"))),
+      dock: split("h", 0.58, leaf("game"), split("v", 0.67, leaf("nodes"), leaf("inspector"))),
     },
     { id: "play", name: "Play", builtin: true, dock: leaf("game") },
     {

@@ -5,7 +5,7 @@ import { canConnect } from "@/kernel/types";
 import { NODE_MAP, defaultParams } from "@/kernel/nodes";
 import { evaluate, scheduleEvaluate } from "@/kernel/runtime";
 import { starterGraph } from "@/kernel/defaultGraph";
-import { PANELS, builtinWorkspaces, removeLeaf, setPanel, setRatio, splitLeaf, swapPanels, uid, type Dock, type PanelId, type Workspace } from "./dock";
+import { PANELS, builtinWorkspaces, migrateDefaultWorldDock, removeLeaf, setPanel, setRatio, splitLeaf, swapPanels, uid, type Dock, type PanelId, type Workspace } from "./dock";
 
 const VIEWABLE: PortType[] = ["tex", "material", "mesh", "object", "fx", "terrain", "world", "scene"];
 const IMAGE: PortType[] = ["tex", "material"];
@@ -149,7 +149,14 @@ export const useLab = create<LabState>((set, get) => {
 
     hydrate: async () => {
       if (get().hydrated) return;
-      const builtins = builtinWorkspaces().map((w) => ({ ...w, dock: LS.get<Dock>(`lab.ws.${w.id}`, w.dock) }));
+      const layoutVersion = LS.get<number>("lab.ws.layoutVersion", 1);
+      const builtins = builtinWorkspaces().map((w) => {
+        const saved = LS.get<Dock | null>(`lab.ws.${w.id}`, null);
+        let dock = saved ?? w.dock;
+        if (w.id === "world" && saved && layoutVersion < 2) dock = migrateDefaultWorldDock(saved, w.dock);
+        return { ...w, dock };
+      });
+      LS.set("lab.ws.layoutVersion", 2);
       let custom: Workspace[] = [];
       let projects: ProjectMeta[] = [];
       let graph: Graph | null = null;
