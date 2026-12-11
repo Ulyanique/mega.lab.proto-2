@@ -143,6 +143,33 @@ A separate `flora.trees` repository owns its algorithm, tests, docs and license.
 
 Inside labs.hub, connect it to `terrain/1` and then to `world/1` or `scene/1`; change its parameters in the inspector and preview the result. Save the graph with `flora.trees@version + commit` in the lockfile. The same package can be used by another app through the SDK, and a game build can include only the compiled module and assets—not the editor. Upgrading the repository changes nothing in an existing project until the user pins a new revision.
 
+## Cross-domain composition and first-party modules
+
+Modules do not need to come from different repositories to be composable, and a project does not need to be one giant graph. A module can be written specifically for labs.hub, published from its own repository, and consumed by several independent projects. Conversely, a single project can connect geometry, acoustics, image data, game events and sound when their contracts make that connection meaningful.
+
+A guitar example illustrates the boundary:
+
+```text
+guitar.body.generator ── instrument.body/1 ──┬── mesh/1 ── viewport / STL exporter
+                                              └── acoustic.body/1 ─┐
+guitar.string.generator ── string/1 ────────────────────────────────┤
+pluck / MIDI event ─────── audio.events/1 ──────────────────────────┤
+                                                                    ▼
+                                                    string/body model ── audio.buffer/1
+```
+
+The body generator and string generator can be independent modules (and independent repositories). A string module may expose geometry for the 3D view plus physical data such as material, diameter, scale length, tension and linear density. A sound module can consume that data with a pluck/MIDI event to synthesize a preview or offline audio. The mesh itself is not a substitute for acoustic parameters; the contract should carry the physical facts the consumer actually needs. The exact guitar-specific contract IDs above are illustrative until they have real providers, consumers and conformance tests.
+
+The same modules can be used in separate projects: one project authors/export the guitar body, another designs strings, and a third links locked versions to produce a playable instrument. Project links are explicit dependency references or exported contract assets, not hidden shared mutable state. A game can then embed the instrument module and route game events to its audio runtime without bundling the graph editor.
+
+First-party modules are first-class packages alongside adapters and adopted upstream code:
+
+1. **Adapter:** translate an external module's API/data into a hub contract; pin the dependency and keep the adapter thin.
+2. **Adopted implementation:** vendor or depend on reviewed upstream code only when its license permits; record exact source revision and local changes.
+3. **Native implementation:** write the algorithm in a module owned by this project or its own repository. Record it as first-party (`origin: labs.hub` or a project module ID), not as upstream code. Cite inspiration when useful, but do not copy restricted implementation details.
+
+Choose between these approaches by license, quality, performance, maintainability and conformance results—not by a rule that every capability must be imported from somewhere else. A capability can have multiple implementations, and users can pin the one they prefer.
+
 ## Current code mapped to target
 
 | Current area | Keep / evolve |

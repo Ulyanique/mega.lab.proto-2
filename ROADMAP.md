@@ -5,7 +5,7 @@ Status legend: ☐ planned · ◐ partially done (what exists is noted).
 
 ## Strategic direction
 
-The target is a modular creative runtime, not a monolithic engine. Repositories become installable modules only after license/provenance review, contract conformance, and revision pinning. Keep discovery (`lab.contract.json`) separate from execution; use domain runtimes for game, rendering, image, geometry and audio. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for boundaries, module lifecycle and migration phases.
+The target is a modular creative runtime, not a monolithic engine. Modules may be adapters, license-compatible upstream implementations, or first-party implementations; no capability has to be imported from another repository. Repositories become installable modules only after license/provenance review, contract conformance, and revision pinning. Stable contracts let independent projects connect cross-domain work (for example, guitar geometry + string physics + audio synthesis) without sharing mutable internals. Keep discovery (`lab.contract.json`) separate from execution; use domain runtimes for game, rendering, image, geometry and audio. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for boundaries, module lifecycle and migration phases.
 
 Recommended order before adding more domains:
 1. Stabilize serializable contract schemas and conformance tests.
