@@ -1,5 +1,5 @@
 "use client";
-import { memo, useEffect, useRef } from "react";
+import { memo, useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import { groupIdFromNodeType, resolveNodeDefinition } from "@/kernel/groups";
 import type { GroupDefinition } from "@/kernel/project";
 import { PORT_COLOR, type GNode, type Value, type Tex } from "@/kernel/types";
@@ -56,13 +56,16 @@ interface NodeCardProps {
   output: Record<string, Value> | undefined;
   error: string | undefined;
   selected: boolean;
-  x: number;
-  y: number;
   connected: Set<string>;
+  nodeElements: MutableRefObject<Map<string, HTMLDivElement>>;
   onOpenGroup: (id: string) => void;
 }
 
-const NodeCard = memo(function NodeCard({ node, groups, output, error, selected, x, y, connected, onOpenGroup }: NodeCardProps) {
+const NodeCard = memo(function NodeCard({ node, groups, output, error, selected, connected, nodeElements, onOpenGroup }: NodeCardProps) {
+  const setElement = useCallback((element: HTMLDivElement | null) => {
+    if (element) nodeElements.current.set(node.id, element);
+    else nodeElements.current.delete(node.id);
+  }, [node.id, nodeElements]);
   const def = resolveNodeDefinition(node.type, groups);
   const label = nodeLabel(node, output, groups);
   const rows = Math.max(1, def ? Math.max(def.inputs.length, def.outputs.length) : 1);
@@ -71,9 +74,10 @@ const NodeCard = memo(function NodeCard({ node, groups, output, error, selected,
   const thumbnail = thumb && def ? thumbOf(output, def.outputs) : null;
   return (
     <div
+      ref={setElement}
       data-node={node.id}
       className={`nd ${selected ? "sel1" : ""} ${error ? "err" : ""}`}
-      style={{ left: x, top: y, width: W, height }}
+      style={{ left: node.x, top: node.y, width: W, height }}
       title={error ?? label}
       onDoubleClick={(event) => {
         const groupId = groupIdFromNodeType(node.type);

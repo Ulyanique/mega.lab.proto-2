@@ -50,7 +50,7 @@ export default function NodesPanel() {
   >(null);
   const [link, setLink] = useState<{ x: number; y: number; from: string; fromPort: string } | null>(null);
   const [selEdge, setSelEdge] = useState<string | null>(null);
-  const [dragPositions, setDragPositions] = useState<Record<string, { x: number; y: number }> | null>(null);
+  const nodeElements = useRef(new Map<string, HTMLDivElement>());
   const pendingPositions = useRef<Record<string, { x: number; y: number }> | null>(null);
   const dragFrame = useRef<number | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -92,6 +92,32 @@ export default function NodesPanel() {
     const r = root.current!.getBoundingClientRect();
     const v = viewRef.current;
     return { x: (cx - r.left - v.x) / v.k, y: (cy - r.top - v.y) / v.k, sx: cx - r.left, sy: cy - r.top };
+  };
+  const edgePath = (ax: number, ay: number, bx: number, by: number) => {
+    const dx = Math.max(40, Math.abs(bx - ax) * 0.5);
+    return `M${ax},${ay} C${ax + dx},${ay} ${bx - dx},${by} ${bx},${by}`;
+  };
+  const applyDragPreview = (group: Record<string, { x: number; y: number }>, positions: Record<string, { x: number; y: number }>) => {
+    for (const [id, origin] of Object.entries(group)) {
+      const position = positions[id];
+      const element = nodeElements.current.get(id);
+      if (position && element) element.style.transform = `translate3d(${position.x - origin.x}px, ${position.y - origin.y}px, 0)`;
+    }
+    const movedIds = new Set(Object.keys(group));
+    for (const edge of graph.edges) {
+      if (!movedIds.has(edge.from) && !movedIds.has(edge.to)) continue;
+      const source = byId.get(edge.from);
+      const target = byId.get(edge.to);
+      if (!source || !target) continue;
+      const a = { ...source, ...(positions[edge.from] ?? {}) };
+      const b = { ...target, ...(positions[edge.to] ?? {}) };
+      const sourceDef = resolveNodeDefinition(a.type, groups);
+      const targetDef = resolveNodeDefinition(b.type, groups);
+      const outIndex = sourceDef?.outputs.findIndex((port) => port.id === edge.fromPort) ?? 0;
+      const inIndex = targetDef?.inputs.findIndex((port) => port.id === edge.toPort) ?? 0;
+      const path = edgePath(a.x + W, portY(a, outIndex), b.x, portY(b, inIndex));
+      root.current?.querySelectorAll(`[data-edge-id="${CSS.escape(edge.id)}"]`).forEach((element) => element.setAttribute("d", path));
+    }
   };
 
   const onDown = (e: React.PointerEvent) => {
@@ -164,7 +190,9 @@ export default function NodesPanel() {
       pendingPositions.current = positionsAt(d.group, d.sx, d.sy, viewRef.current.k, e.clientX, e.clientY);
       if (dragFrame.current === null) {
         dragFrame.current = requestAnimationFrame(() => {
-          setDragPositions(pendingPositions.current);
+          const activeDrag = drag.current;
+          const positions = pendingPositions.current;
+          if (activeDrag?.t === "node" && positions) applyDragPreview(activeDrag.group, positions);
           dragFrame.current = null;
         });
       }
@@ -198,7 +226,15 @@ export default function NodesPanel() {
       if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
       dragFrame.current = null;
       pendingPositions.current = null;
-      setDragPositions(null);
+      applyDragPreview(d.group, finalPositions);
+      for (const [id, position] of Object.entries(finalPositions)) {
+        const element = nodeElements.current.get(id);
+        if (element) {
+          element.style.left = `${position.x}px`;
+          element.style.top = `${position.y}px`;
+          element.style.transform = "";
+        }
+      }
       const changed = Object.entries(finalPositions).some(([id, position]) => {
         const origin = d.group[id];
         return origin && (origin.x !== position.x || origin.y !== position.y);
@@ -317,15 +353,6 @@ export default function NodesPanel() {
     root.current?.focus();
   };
 
-  const edgePath = (ax: number, ay: number, bx: number, by: number) => {
-    const dx = Math.max(40, Math.abs(bx - ax) * 0.5);
-    return `M${ax},${ay} C${ax + dx},${ay} ${bx - dx},${by} ${bx},${by}`;
-  };
-  const displayedNode = (node: GNode) => {
-    const position = dragPositions?.[node.id];
-    return position ? { ...node, ...position } : node;
-  };
-
   return (
     <div
       ref={root}
@@ -355,8 +382,8 @@ export default function NodesPanel() {
             const source = byId.get(e.from);
             const target = byId.get(e.to);
             if (!source || !target) return null;
-            const a = displayedNode(source);
-            const b = displayedNode(target);
+            const a = source;
+            const b = target;
             const ad = resolveNodeDefinition(a.type, groups);
             const bd = resolveNodeDefinition(b.type, groups);
             const oi = ad?.outputs.findIndex((p) => p.id === e.fromPort) ?? 0;
@@ -365,8 +392,9 @@ export default function NodesPanel() {
             const p = edgePath(a.x + W, portY(a, oi), b.x, portY(b, ii));
             return (
               <g key={e.id}>
-                <path d={p} stroke={selEdge === e.id ? "#fff" : PORT_COLOR[type]} strokeWidth={selEdge === e.id ? 2 : 1.4} fill="none" opacity={selEdge === e.id ? 1 : 0.75} />
+                <path data-edge-id={e.id} d={p} stroke={selEdge === e.id ? "#fff" : PORT_COLOR[type]} strokeWidth={selEdge === e.id ? 2 : 1.4} fill="none" opacity={selEdge === e.id ? 1 : 0.75} />
                 <path
+                  data-edge-id={e.id}
                   d={p}
                   stroke="transparent"
                   strokeWidth={12}
@@ -399,9 +427,8 @@ export default function NodesPanel() {
             output={res.out.get(node.id)}
             error={res.err.get(node.id)}
             selected={selectedNodes.includes(node.id)}
-            x={dragPositions?.[node.id]?.x ?? node.x}
-            y={dragPositions?.[node.id]?.y ?? node.y}
             connected={connected}
+            nodeElements={nodeElements}
             onOpenGroup={openGroup}
           />
         ))}
