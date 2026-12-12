@@ -24,11 +24,11 @@ interface SyncStatus {
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-export async function syncNow() {
+export async function syncNow(signal?: AbortSignal) {
   const say = useLab.getState().say;
   say("checking upstream …");
   try {
-    const response = await fetch("/api/sync?wait=0", { method: "POST", headers: { "x-lab-ui": "1" } });
+    const response = await fetch("/api/sync?wait=0", { method: "POST", headers: { "x-lab-ui": "1" }, signal });
     const accepted = await response.json() as { ok?: boolean; offline?: boolean; message?: string; error?: string; runId?: number };
     if (accepted.offline) {
       say(accepted.message ?? "live sync unavailable offline");
@@ -39,10 +39,11 @@ export async function syncNow() {
 
     const deadline = Date.now() + 90_000;
     let pollDelay = 1200;
-    while (Date.now() < deadline) {
+    while (Date.now() < deadline && !signal?.aborted) {
       await sleep(Math.min(pollDelay, Math.max(0, deadline - Date.now())));
+      if (signal?.aborted) return;
       pollDelay = Math.min(pollDelay * 1.7, 6000);
-      const statusResponse = await fetch(`/api/sync?id=${accepted.runId}`, { headers: { "x-lab-ui": "1" }, cache: "no-store" });
+      const statusResponse = await fetch(`/api/sync?id=${accepted.runId}`, { headers: { "x-lab-ui": "1" }, cache: "no-store", signal });
       if (!statusResponse.ok) throw new Error("sync status unavailable");
       const status = await statusResponse.json() as SyncStatus;
       if (status.offline) {
@@ -58,9 +59,9 @@ export async function syncNow() {
         return;
       }
     }
-    say("sync is taking longer than expected; check status again shortly");
+    if (!signal?.aborted) say("sync is taking longer than expected; check status again shortly");
   } catch (error) {
-    say(`sync failed: ${error instanceof Error ? error.message : "network"}`);
+    if (!signal?.aborted) say(`sync failed: ${error instanceof Error ? error.message : "network"}`);
   }
 }
 
@@ -81,6 +82,9 @@ export default function Palette() {
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
   const ref = useRef<HTMLInputElement>(null);
+  const syncAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => () => syncAbort.current?.abort(), []);
 
   useEffect(() => {
     if (!s.palette) return;
@@ -253,6 +257,15 @@ export default function Palette() {
   const run = (c?: Cmd) => {
     if (!c) return;
     useLab.getState().setPalette(false);
+    if (c.id === "sync") {
+      syncAbort.current?.abort();
+      const controller = new AbortController();
+      syncAbort.current = controller;
+      void syncNow(controller.signal).finally(() => {
+        if (syncAbort.current === controller) syncAbort.current = null;
+      });
+      return;
+    }
     void c.run();
   };
 
