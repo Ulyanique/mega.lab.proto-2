@@ -76,8 +76,9 @@ Everything reusable is extracted into a module.
 - Keep browser tests separate from fast unit tests (`npm test`) so contributors can run the unit
   suite without launching a browser.
 - UI changes are verified with the visual smoke first, then by eye.
-- Helper commands: `npm run test:visual` (smoke), `npm run drill:export` (verified download path for
-  STL/OBJ). Start the app with `npm run dev` before either.
+- Helper commands: `npm run test:visual` (smoke), `npm run perf:editor` (25/100/300-node drag diagnostic),
+  `npm run api:smoke` (offline API checks), `npm run drill:export` (verified download path for STL/OBJ).
+  Start the app with `npm run dev` before browser checks.
 
 ## 5. Checks before committing
 

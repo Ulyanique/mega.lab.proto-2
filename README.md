@@ -31,8 +31,11 @@ npm run typecheck
 npm run contracts:check
 npm test
 npm run build
+npm run check                    # lint + typecheck + unit tests
 npm run dev                      # start the app before browser checks
+npm run api:smoke                # requires the app running without DATABASE_URL
 npm run test:visual              # full UI smoke: bundled @sparticuz/chromium, screenshots + STL in artifacts/visual/
+npm run perf:editor              # diagnostic drag profile on 25/100/300-node graphs (no hardware-specific threshold)
 npm run drill:export             # focused export drill: selects an ISO part, downloads STL, prints bytes/layout
 ```
 

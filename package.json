@@ -12,6 +12,8 @@
     "test": "npm run test:unit",
     "test:unit": "tsx --test \"src/**/*.test.ts\"",
     "test:visual": "node scripts/visual-smoke.mjs",
+    "api:smoke": "node scripts/api-smoke.mjs",
+    "perf:editor": "node scripts/perf-editor.mjs",
     "drill:export": "tsx scripts/export-drill.ts"
   },
   "dependencies": {
