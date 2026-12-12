@@ -13,6 +13,12 @@ const HEAD = 22;
 const ROW = 18;
 const portY = (n: GNode, i: number) => n.y + HEAD + i * ROW + ROW / 2 + 1;
 
+function positionsAt(group: Record<string, { x: number; y: number }>, sx: number, sy: number, scale: number, x: number, y: number) {
+  const dx = Math.round((x - sx) / scale);
+  const dy = Math.round((y - sy) / scale);
+  return Object.fromEntries(Object.entries(group).map(([id, origin]) => [id, { x: origin.x + dx, y: origin.y + dy }]));
+}
+
 interface MenuState {
   sx: number;
   sy: number;
@@ -44,6 +50,9 @@ export default function NodesPanel() {
   >(null);
   const [link, setLink] = useState<{ x: number; y: number; from: string; fromPort: string } | null>(null);
   const [selEdge, setSelEdge] = useState<string | null>(null);
+  const [dragPositions, setDragPositions] = useState<Record<string, { x: number; y: number }> | null>(null);
+  const pendingPositions = useRef<Record<string, { x: number; y: number }> | null>(null);
+  const dragFrame = useRef<number | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const canUndo = useLab((s) => s.canUndo);
@@ -152,11 +161,13 @@ export default function NodesPanel() {
       if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
       setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }));
     } else if (d.t === "node") {
-      const dx = Math.round((e.clientX - d.sx) / viewRef.current.k);
-      const dy = Math.round((e.clientY - d.sy) / viewRef.current.k);
-      const next: Record<string, { x: number; y: number }> = {};
-      for (const [gid, o] of Object.entries(d.group)) next[gid] = { x: o.x + dx, y: o.y + dy };
-      moveNodes(next, `move:${d.id}`);
+      pendingPositions.current = positionsAt(d.group, d.sx, d.sy, viewRef.current.k, e.clientX, e.clientY);
+      if (dragFrame.current === null) {
+        dragFrame.current = requestAnimationFrame(() => {
+          setDragPositions(pendingPositions.current);
+          dragFrame.current = null;
+        });
+      }
     } else if (d.t === "box") {
       setBox({ x0: d.x0, y0: d.y0, x1: w.x, y1: w.y });
     } else {
@@ -180,6 +191,19 @@ export default function NodesPanel() {
         setSelection(d.additive ? [...new Set([...selectedNodes, ...hit])] : hit);
         setSelEdge(null);
       }
+      return;
+    }
+    if (d.t === "node") {
+      const finalPositions = positionsAt(d.group, d.sx, d.sy, viewRef.current.k, e.clientX, e.clientY);
+      if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
+      dragFrame.current = null;
+      pendingPositions.current = null;
+      setDragPositions(null);
+      const changed = Object.entries(finalPositions).some(([id, position]) => {
+        const origin = d.group[id];
+        return origin && (origin.x !== position.x || origin.y !== position.y);
+      });
+      if (changed) moveNodes(finalPositions, `move:${d.id}`);
       return;
     }
     if (d.t === "pan" && !d.moved) {
@@ -297,6 +321,10 @@ export default function NodesPanel() {
     const dx = Math.max(40, Math.abs(bx - ax) * 0.5);
     return `M${ax},${ay} C${ax + dx},${ay} ${bx - dx},${by} ${bx},${by}`;
   };
+  const displayedNode = (node: GNode) => {
+    const position = dragPositions?.[node.id];
+    return position ? { ...node, ...position } : node;
+  };
 
   return (
     <div
@@ -307,6 +335,7 @@ export default function NodesPanel() {
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
+      onPointerCancel={onUp}
       onKeyDown={onKey}
       onDoubleClick={(e) => {
         if ((e.target as HTMLElement).closest("[data-node]")) return;
@@ -323,9 +352,11 @@ export default function NodesPanel() {
       <div className="ne-layer" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
         <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", pointerEvents: "none" }} width={1} height={1}>
           {graph.edges.map((e) => {
-            const a = byId.get(e.from);
-            const b = byId.get(e.to);
-            if (!a || !b) return null;
+            const source = byId.get(e.from);
+            const target = byId.get(e.to);
+            if (!source || !target) return null;
+            const a = displayedNode(source);
+            const b = displayedNode(target);
             const ad = resolveNodeDefinition(a.type, groups);
             const bd = resolveNodeDefinition(b.type, groups);
             const oi = ad?.outputs.findIndex((p) => p.id === e.fromPort) ?? 0;
@@ -368,6 +399,8 @@ export default function NodesPanel() {
             output={res.out.get(node.id)}
             error={res.err.get(node.id)}
             selected={selectedNodes.includes(node.id)}
+            x={dragPositions?.[node.id]?.x ?? node.x}
+            y={dragPositions?.[node.id]?.y ?? node.y}
             connected={connected}
             onOpenGroup={openGroup}
           />

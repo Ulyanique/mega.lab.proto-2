@@ -38,6 +38,28 @@ try {
   await page.locator(".nd.sel1").filter({ hasText: "Scene Out" }).waitFor({ state: "visible", timeout: 30_000 });
   await page.locator(".nd").filter({ hasText: /ISO 4017.*M10×40/ }).waitFor({ state: "visible", timeout: 30_000 });
   await page.locator(".nd").filter({ hasText: /ISO 15.*6204/ }).waitFor({ state: "visible", timeout: 30_000 });
+
+  // Drag preview is transient; pointer-up commits one graph/history update.
+  const sceneNode = page.locator(".nd").filter({ hasText: "Scene Out" }).first();
+  const sceneNodeId = await sceneNode.getAttribute("data-node");
+  assert.ok(sceneNodeId);
+  const nodeSelector = `.nd[data-node="${sceneNodeId}"]`;
+  const beforeDrag = await sceneNode.evaluate((element) => ({ left: element.style.left, top: element.style.top }));
+  const sceneBounds = await sceneNode.boundingBox();
+  assert.ok(sceneBounds);
+  await page.mouse.move(sceneBounds.x + 40, sceneBounds.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(sceneBounds.x + 100, sceneBounds.y + 52, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(50);
+  const afterDrag = await sceneNode.evaluate((element) => ({ left: element.style.left, top: element.style.top }));
+  assert.notDeepEqual(afterDrag, beforeDrag, "drag updates the node preview and commits on pointer-up");
+  await page.keyboard.press("Control+z");
+  await page.waitForFunction(({ selector, left, top }) => {
+    const node = document.querySelector(selector);
+    return node?.style.left === left && node.style.top === top;
+  }, { selector: nodeSelector, ...beforeDrag });
+  await page.keyboard.press("Control+Shift+z");
   await page.screenshot({ path: resolve(outputDir, "lab-home.png"), fullPage: true });
 
   await page.getByRole("button", { name: "Environment settings" }).click();

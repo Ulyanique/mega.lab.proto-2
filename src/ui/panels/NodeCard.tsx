@@ -56,11 +56,13 @@ interface NodeCardProps {
   output: Record<string, Value> | undefined;
   error: string | undefined;
   selected: boolean;
+  x: number;
+  y: number;
   connected: Set<string>;
   onOpenGroup: (id: string) => void;
 }
 
-const NodeCard = memo(function NodeCard({ node, groups, output, error, selected, connected, onOpenGroup }: NodeCardProps) {
+const NodeCard = memo(function NodeCard({ node, groups, output, error, selected, x, y, connected, onOpenGroup }: NodeCardProps) {
   const def = resolveNodeDefinition(node.type, groups);
   const label = nodeLabel(node, output, groups);
   const rows = Math.max(1, def ? Math.max(def.inputs.length, def.outputs.length) : 1);
@@ -71,7 +73,7 @@ const NodeCard = memo(function NodeCard({ node, groups, output, error, selected,
     <div
       data-node={node.id}
       className={`nd ${selected ? "sel1" : ""} ${error ? "err" : ""}`}
-      style={{ left: node.x, top: node.y, width: W, height }}
+      style={{ left: x, top: y, width: W, height }}
       title={error ?? label}
       onDoubleClick={(event) => {
         const groupId = groupIdFromNodeType(node.type);
