@@ -71,6 +71,22 @@ score = freshness(25, e^(-days/45)) + declared contract(25) + depth(15, log size
 The score is intentionally transparent (see the expanded row in *Sources*) and is meant to be replaced by
 conformance-test results (ROADMAP §2).
 
+## Output formats (not contracts)
+
+Contracts describe values **between** modules; files are a separate, one-way exit. `mesh/1` and
+`scene/1` can be saved as:
+
+| format | source | units | notes |
+|---|---|---|---|
+| STL (binary) | `mesh/1`, `scene/1` | millimetres | 84-byte header + 50 bytes/triangle, normals per face; 3D printing and CAD |
+| OBJ | `mesh/1`, `scene/1` | millimetres | `v`/`vn`/`f`, groups per object, `object/1` position/rotY/scale applied |
+| glTF (GLB) | rendered three.js scene | metres | planned wiring in the 3D panel; `exportGLTF` exists in `src/lib/export-actions.ts` |
+
+Conversion lives in the pure module `src/kernel/export.ts` (no DOM, no three.js) and is covered by
+`src/kernel/export.test.ts`; the browser download path is exercised by `npm run test:visual` and
+`npm run drill:export`. This is the deliberate exchange with `mega.lab.proto-1`; see
+`docs/EXCHANGE-mega-lab-proto-1.md`.
+
 ## Adding a node to the kernel
 
 1. Add a `NodeDef` to `src/kernel/nodes.ts` (ports typed by contract, params, `run`).

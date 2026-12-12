@@ -38,6 +38,28 @@ try {
   await page.locator(".nd.sel1").filter({ hasText: "Scene Out" }).waitFor({ state: "visible", timeout: 30_000 });
   await page.locator(".nd").filter({ hasText: /ISO 4017.*M10×40/ }).waitFor({ state: "visible", timeout: 30_000 });
   await page.locator(".nd").filter({ hasText: /ISO 15.*6204/ }).waitFor({ state: "visible", timeout: 30_000 });
+
+  // Drag preview is transient; pointer-up commits one graph/history update.
+  const sceneNode = page.locator(".nd").filter({ hasText: "Scene Out" }).first();
+  const sceneNodeId = await sceneNode.getAttribute("data-node");
+  assert.ok(sceneNodeId);
+  const nodeSelector = `.nd[data-node="${sceneNodeId}"]`;
+  const beforeDrag = await sceneNode.evaluate((element) => ({ left: element.style.left, top: element.style.top }));
+  const sceneBounds = await sceneNode.boundingBox();
+  assert.ok(sceneBounds);
+  await page.mouse.move(sceneBounds.x + 40, sceneBounds.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(sceneBounds.x + 100, sceneBounds.y + 52, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(50);
+  const afterDrag = await sceneNode.evaluate((element) => ({ left: element.style.left, top: element.style.top }));
+  assert.notDeepEqual(afterDrag, beforeDrag, "drag updates the node preview and commits on pointer-up");
+  await page.keyboard.press("Control+z");
+  await page.waitForFunction(({ selector, left, top }) => {
+    const node = document.querySelector(selector);
+    return node?.style.left === left && node.style.top === top;
+  }, { selector: nodeSelector, ...beforeDrag });
+  await page.keyboard.press("Control+Shift+z");
   await page.screenshot({ path: resolve(outputDir, "lab-home.png"), fullPage: true });
 
   await page.getByRole("button", { name: "Environment settings" }).click();
@@ -59,7 +81,7 @@ try {
   await savedWorkspace.waitFor({ state: "detached" });
   await settings.getByRole("button", { name: "Done" }).click();
 
-  await page.getByRole("button", { name: "⌘K" }).click();
+  await page.getByRole("button", { name: "Open command palette" }).click();
   await page.getByPlaceholder("command, workspace, node …").waitFor({ state: "visible" });
   await page.screenshot({ path: resolve(outputDir, "command-palette.png"), fullPage: true });
   await page.keyboard.press("Escape");
@@ -140,6 +162,58 @@ try {
   await tabFloating.waitFor({ state: "detached" });
   await page.locator(".tab-strip").waitFor({ state: "visible" });
   assert.match(await page.locator(".dock-shell").getAttribute("class") ?? "", /taskbar-bottom/);
+
+  // Export path (exchange with mega.lab.proto-1): an ISO part node must offer STL/OBJ and
+  // the browser must receive a well-formed binary STL.
+  await page.getByRole("button", { name: "Lab", exact: true }).click();
+  await page.getByLabel("panel type").first().selectOption("nodes");
+  await page.locator(".nd").filter({ hasText: /ISO 4017/ }).first().click();
+  await page.getByLabel("panel type").first().selectOption("inspector");
+  const stlButton = page.getByRole("button", { name: "export STL" }).first();
+  await stlButton.waitFor({ state: "visible", timeout: 15_000 });
+  await page.screenshot({ path: resolve(outputDir, "export-buttons.png"), fullPage: true });
+  const [stlDownload] = await Promise.all([
+    page.waitForEvent("download", { timeout: 30_000 }),
+    stlButton.click(),
+  ]);
+  assert.match(stlDownload.suggestedFilename(), /\.stl$/, "STL export downloads a .stl file");
+  const stlPath = resolve(outputDir, stlDownload.suggestedFilename());
+  await stlDownload.saveAs(stlPath);
+  const { readFile } = await import("node:fs/promises");
+  const stl = await readFile(stlPath);
+  assert.ok(stl.byteLength > 84, "STL has a header and at least one triangle");
+  const stlTriangles = new DataView(stl.buffer, stl.byteOffset, stl.byteLength).getUint32(80, true);
+  assert.equal(stl.byteLength, 84 + stlTriangles * 50, "binary STL layout is 84 + n×50 bytes");
+  assert.ok(stlTriangles > 100, `part mesh should be detailed, got ${stlTriangles} triangles`);
+
+  // glTF/GLB comes from the live ViewEngine scene (STL/OBJ remain pure contract exports).
+  await page.getByLabel("panel type").first().selectOption("nodes");
+  const sceneOutNode = page.locator(".nd").filter({ hasText: "Scene Out" }).first();
+  await sceneOutNode.click({ position: { x: 30, y: 12 } });
+  await sceneOutNode.waitFor({ state: "visible" });
+  await page.waitForFunction((id) => document.querySelector(`.nd[data-node="${id}"]`)?.classList.contains("sel1"), await sceneOutNode.getAttribute("data-node"), { timeout: 15_000 });
+  await page.getByLabel("panel type").first().selectOption("viewport");
+  const glbButton = page.getByRole("button", { name: "Export preview as GLB" });
+  await glbButton.waitFor({ state: "visible", timeout: 20_000 });
+  const toastPromise = page.waitForFunction(() => {
+    const text = document.querySelector(".toast")?.textContent ?? "";
+    return text.startsWith("downloaded ") && text.endsWith(" KB") || text.startsWith("glTF failed:") || text.startsWith("no built scene");
+  }, null, { timeout: 30_000 }).then(() => page.locator(".toast").textContent()).catch(() => null);
+  const glbDownloadPromise = page.waitForEvent("download", { timeout: 30_000 }).catch(() => null);
+  await glbButton.click();
+  const [glbDownload, toast] = await Promise.all([glbDownloadPromise, toastPromise]);
+  if (!glbDownload) {
+    const buttonState = await glbButton.evaluate((button) => ({ disabled: button.disabled, text: button.textContent }));
+    throw new Error(`GLB export did not download a file: ${toast ?? "no toast"}; button=${JSON.stringify(buttonState)}; pageErrors=${pageErrors.join(" | ")}; consoleErrors=${consoleErrors.join(" | ")}`);
+  }
+  assert.match(glbDownload.suggestedFilename(), /\.glb$/, "GLB export downloads a .glb file");
+  const glbPath = resolve(outputDir, glbDownload.suggestedFilename());
+  await glbDownload.saveAs(glbPath);
+  const glb = await readFile(glbPath);
+  assert.ok(glb.byteLength > 20, "GLB contains a JSON chunk and binary header");
+  assert.equal(glb.toString("ascii", 0, 4), "glTF", "GLB has the glTF binary magic");
+  assert.equal(glb.readUInt32LE(4), 2, "GLB version is 2");
+  assert.equal(glb.readUInt32LE(8), glb.byteLength, "GLB header length matches file size");
 
   assert.deepEqual(pageErrors, [], `unexpected browser errors: ${pageErrors.join("; ")}`);
   assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join("; ")}`);

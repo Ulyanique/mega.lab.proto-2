@@ -16,6 +16,8 @@ interface Src {
   capabilities: string[];
   contract: Record<string, unknown> | null;
   contractStatus: string;
+  contentHash: string | null;
+  lastDiff: { added: number; removed: number; changed: number; total: number } | null;
   homepage: string | null;
   htmlUrl: string;
   stars: number;
@@ -43,6 +45,8 @@ interface Run {
   changed: number;
   scanned: number;
   error: string | null;
+  rateRemaining: number | null;
+  rateResetAt: string | null;
 }
 interface Data {
   owner: string;
@@ -155,6 +159,9 @@ export default function SourcesPanel() {
         <span className="dim">
           {data ? `${data.owner} · ${data.sources.length} repos` : "…"}
           {lastOk ? ` · synced ${ago(lastOk.finishedAt)} ago` : ""}
+          {data?.runs[0]?.rateRemaining !== null && data?.runs[0]?.rateRemaining !== undefined
+            ? ` · GitHub API ${data.runs[0].rateRemaining} left${data.runs[0].rateResetAt ? ` · reset ${new Date(data.runs[0].rateResetAt).toLocaleTimeString()}` : ""}`
+            : ""}
           {data?.runs[0]?.status === "error" ? <span className="bad"> · last run failed</span> : null}
         </span>
         <span className="grow" />
@@ -330,6 +337,7 @@ function FragmentRow({ s, champion, open, toggle, onStatus, onDemo }: { s: Src; 
                 github
               </a>
             </div>
+            {s.lastDiff && <div className="dim">contract changes: +{s.lastDiff.added} −{s.lastDiff.removed} ~{s.lastDiff.changed} · {s.lastDiff.total} provided</div>}
             <div className="dim">
               score:{" "}
               {Object.entries(s.scoreParts)

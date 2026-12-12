@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS sources (
   capabilities jsonb NOT NULL DEFAULT '[]'::jsonb,
   contract jsonb,
   contract_status text NOT NULL DEFAULT 'none',
+  content_hash text,
+  last_diff jsonb,
   homepage text,
   html_url text NOT NULL DEFAULT '',
   default_branch text NOT NULL DEFAULT 'main',
@@ -32,6 +34,8 @@ CREATE TABLE IF NOT EXISTS sources (
   updated_at timestamptz NOT NULL DEFAULT now(),
   checked_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE sources ADD COLUMN IF NOT EXISTS content_hash text;
+ALTER TABLE sources ADD COLUMN IF NOT EXISTS last_diff jsonb;
 CREATE TABLE IF NOT EXISTS source_events (
   id serial PRIMARY KEY,
   source text NOT NULL,
@@ -48,12 +52,20 @@ CREATE TABLE IF NOT EXISTS sync_runs (
   total integer NOT NULL DEFAULT 0,
   changed integer NOT NULL DEFAULT 0,
   scanned integer NOT NULL DEFAULT 0,
-  error text
+  error text,
+  rate_remaining integer,
+  rate_reset_at timestamptz
 );
+ALTER TABLE sync_runs ADD COLUMN IF NOT EXISTS rate_remaining integer;
+ALTER TABLE sync_runs ADD COLUMN IF NOT EXISTS rate_reset_at timestamptz;
 CREATE TABLE IF NOT EXISTS capability_pins (
   capability text PRIMARY KEY,
   source text NOT NULL,
   pinned_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS webhook_deliveries (
+  delivery_id text PRIMARY KEY,
+  received_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS saved_docs (
   kind text NOT NULL,

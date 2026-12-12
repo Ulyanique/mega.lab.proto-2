@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useLab } from "@/store/lab";
 import { PANELS, leaves } from "@/store/dock";
 import { NODES } from "@/kernel/nodes";
@@ -15,21 +16,65 @@ interface Cmd {
   run: () => void | Promise<void>;
 }
 
+interface SyncStatus {
+  offline?: boolean;
+  running?: boolean;
+  run?: { status: string; total: number; changed: number; scanned: number; error: string | null } | null;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
 export async function syncNow() {
   const say = useLab.getState().say;
   say("checking upstream …");
   try {
-    const r = await fetch("/api/sync", { method: "POST", headers: { "x-lab-ui": "1" } }).then((x) => x.json());
-    if (r.ok) say(r.skipped ? "already up to date (just synced)" : `synced ${r.total} repos · ${r.changed} changed · ${r.scanned} scanned`);
-    else say(`sync failed: ${r.error ?? "unknown"}`);
-    window.dispatchEvent(new Event("lab:synced"));
-  } catch {
-    say("sync failed: network");
+    const response = await fetch("/api/sync?wait=0", { method: "POST", headers: { "x-lab-ui": "1" } });
+    const accepted = await response.json() as { ok?: boolean; offline?: boolean; message?: string; error?: string };
+    if (accepted.offline) {
+      say(accepted.message ?? "live sync unavailable offline");
+      return;
+    }
+    if (!response.ok || !accepted.ok) throw new Error(accepted.error ?? "sync request rejected");
+
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+      await sleep(1200);
+      const statusResponse = await fetch("/api/sync", { headers: { "x-lab-ui": "1" }, cache: "no-store" });
+      if (!statusResponse.ok) throw new Error("sync status unavailable");
+      const status = await statusResponse.json() as SyncStatus;
+      if (status.offline) {
+        say("live sync unavailable offline");
+        return;
+      }
+      const run = status.run;
+      if (!status.running && run && run.status !== "running") {
+        say(run.status === "ok"
+          ? `synced ${run.total} repos · ${run.changed} changed · ${run.scanned} scanned`
+          : `sync failed: ${run.error ?? "unknown"}`);
+        window.dispatchEvent(new Event("lab:synced"));
+        return;
+      }
+    }
+    say("sync is taking longer than expected; check status again shortly");
+  } catch (error) {
+    say(`sync failed: ${error instanceof Error ? error.message : "network"}`);
   }
 }
 
 export default function Palette() {
-  const s = useLab();
+  const s = useLab(useShallow((state) => ({
+    workspaces: state.workspaces,
+    projects: state.projects,
+    graph: state.graph,
+    graphId: state.graphId,
+    projectDocument: state.projectDocument,
+    selectedNodes: state.selectedNodes,
+    groupPath: state.groupPath,
+    palette: state.palette,
+    canUndo: state.canUndo,
+    canRedo: state.canRedo,
+    setPalette: state.setPalette,
+  })));
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
   const ref = useRef<HTMLInputElement>(null);

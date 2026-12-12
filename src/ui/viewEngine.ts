@@ -53,6 +53,10 @@ export class ViewEngine {
     this.raf = requestAnimationFrame(this.loop);
   }
 
+  exportRoot(): THREE.Object3D | null {
+    return this.content;
+  }
+
   resize(w: number, h: number) {
     if (w < 2 || h < 2) return;
     this.renderer.setSize(w, h, false);

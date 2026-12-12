@@ -12,6 +12,8 @@ export const sources = pgTable("sources", {
   capabilities: jsonb("capabilities").$type<string[]>().notNull().default([]),
   contract: jsonb("contract").$type<Record<string, unknown> | null>(),
   contractStatus: text("contract_status").notNull().default("none"),
+  contentHash: text("content_hash"),
+  lastDiff: jsonb("last_diff").$type<{ added: number; removed: number; changed: number; total: number } | null>(),
   homepage: text("homepage"),
   htmlUrl: text("html_url").notNull().default(""),
   defaultBranch: text("default_branch").notNull().default("main"),
@@ -48,6 +50,8 @@ export const syncRuns = pgTable("sync_runs", {
   changed: integer("changed").notNull().default(0),
   scanned: integer("scanned").notNull().default(0),
   error: text("error"),
+  rateRemaining: integer("rate_remaining"),
+  rateResetAt: timestamp("rate_reset_at", { withTimezone: true }),
 });
 
 /** Manual choice of the "champion" implementation for a capability slot. */
@@ -58,6 +62,11 @@ export const capabilityPins = pgTable("capability_pins", {
 });
 
 /** Workspaces (layouts) and projects (node graphs) share one table. */
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  deliveryId: text("delivery_id").primaryKey(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const savedDocs = pgTable(
   "saved_docs",
   {

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { exportGLTF } from "@/lib/export-actions";
 import { useLab } from "@/store/lab";
 import { resolveNodeDefinition } from "@/kernel/groups";
 import { ViewEngine } from "../viewEngine";
@@ -11,6 +12,7 @@ export default function ViewportPanel() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const eng = useRef<ViewEngine | null>(null);
   const [rendererError, setRendererError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const size = useSize(host);
   const res = useResult();
   const target = useLab((s) => s.viewTarget);
@@ -54,6 +56,18 @@ export default function ViewportPanel() {
     eng.current?.show(target ?? "", port?.type ?? null, value);
   }, [value, target, port?.type]);
 
+  const canExportGLB = Boolean(node && port && ["mesh", "object", "scene"].includes(port.type));
+  const exportCurrentGLB = async () => {
+    if (!node) return;
+    setExporting(true);
+    try {
+      const result = await exportGLTF(eng.current?.exportRoot() ?? null, `${node.type}-${node.id}`);
+      useLab.getState().say(result.message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div ref={host} className="scroll" style={{ overflow: "hidden" }}>
       <canvas ref={canvas} className="fill" style={rendererError ? { display: "none" } : undefined} />
@@ -62,6 +76,17 @@ export default function ViewportPanel() {
           {node ? `${def?.title}  ·  ${port?.type}` : ""}
           {res.err.get(target ?? "") ? `\n⚠ ${res.err.get(target ?? "")}` : ""}
         </div>
+      )}
+      {!rendererError && canExportGLB && (
+        <button
+          className="btn sm"
+          aria-label="Export preview as GLB"
+          disabled={exporting}
+          onClick={() => void exportCurrentGLB()}
+          style={{ position: "absolute", top: 6, right: 8, zIndex: 2 }}
+        >
+          {exporting ? "exporting…" : "GLB"}
+        </button>
       )}
       {rendererError ? <div className="empty preview-error">{rendererError}</div> : !node && <div className="empty">select a node to preview it</div>}
     </div>
