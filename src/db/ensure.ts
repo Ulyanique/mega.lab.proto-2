@@ -48,8 +48,12 @@ CREATE TABLE IF NOT EXISTS sync_runs (
   total integer NOT NULL DEFAULT 0,
   changed integer NOT NULL DEFAULT 0,
   scanned integer NOT NULL DEFAULT 0,
-  error text
+  error text,
+  rate_remaining integer,
+  rate_reset_at timestamptz
 );
+ALTER TABLE sync_runs ADD COLUMN IF NOT EXISTS rate_remaining integer;
+ALTER TABLE sync_runs ADD COLUMN IF NOT EXISTS rate_reset_at timestamptz;
 CREATE TABLE IF NOT EXISTS capability_pins (
   capability text PRIMARY KEY,
   source text NOT NULL,

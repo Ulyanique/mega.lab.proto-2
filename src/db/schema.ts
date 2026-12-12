@@ -48,6 +48,8 @@ export const syncRuns = pgTable("sync_runs", {
   changed: integer("changed").notNull().default(0),
   scanned: integer("scanned").notNull().default(0),
   error: text("error"),
+  rateRemaining: integer("rate_remaining"),
+  rateResetAt: timestamp("rate_reset_at", { withTimezone: true }),
 });
 
 /** Manual choice of the "champion" implementation for a capability slot. */

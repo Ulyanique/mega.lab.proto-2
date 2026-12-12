@@ -43,6 +43,8 @@ interface Run {
   changed: number;
   scanned: number;
   error: string | null;
+  rateRemaining: number | null;
+  rateResetAt: string | null;
 }
 interface Data {
   owner: string;
@@ -155,6 +157,9 @@ export default function SourcesPanel() {
         <span className="dim">
           {data ? `${data.owner} · ${data.sources.length} repos` : "…"}
           {lastOk ? ` · synced ${ago(lastOk.finishedAt)} ago` : ""}
+          {data?.runs[0]?.rateRemaining !== null && data?.runs[0]?.rateRemaining !== undefined
+            ? ` · GitHub API ${data.runs[0].rateRemaining} left${data.runs[0].rateResetAt ? ` · reset ${new Date(data.runs[0].rateResetAt).toLocaleTimeString()}` : ""}`
+            : ""}
           {data?.runs[0]?.status === "error" ? <span className="bad"> · last run failed</span> : null}
         </span>
         <span className="grow" />

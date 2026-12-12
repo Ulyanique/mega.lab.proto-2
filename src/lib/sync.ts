@@ -6,9 +6,11 @@ import seed from "@/data/seed-sources.json";
 import { analyze, scoreSource } from "@/lib/classify";
 import { parseContractManifest } from "@/lib/contractManifest";
 import { bundledOverview } from "@/lib/bundledOverview";
+import { parseGitHubRateLimit } from "@/lib/github-rate";
 
 export const OWNER = process.env.LAB_GITHUB_OWNER || "Ulyanique";
 const MAX_SCANS_PER_RUN = 40;
+let githubRate = { remaining: null as number | null, resetAt: null as Date | null };
 
 interface RepoInfo {
   name: string;
@@ -37,6 +39,11 @@ async function fetchRepoList(): Promise<RepoInfo[]> {
       signal: AbortSignal.timeout(15000),
       cache: "no-store",
     });
+    const rate = parseGitHubRateLimit(res.headers);
+    githubRate = {
+      remaining: rate.remaining ?? githubRate.remaining,
+      resetAt: rate.resetAt ?? githubRate.resetAt,
+    };
     if (!res.ok) {
       if (res.status === 403 || res.status === 429) {
         const reset = Number(res.headers.get("x-ratelimit-reset") ?? 0);
@@ -292,12 +299,18 @@ async function doSync(trigger: string): Promise<SyncResult> {
     result = { ok: true, total: list.length, changed: changedCount, scanned: toScan.size };
     await db
       .update(syncRuns)
-      .set({ finishedAt: new Date(), status: "ok", total: result.total, changed: result.changed, scanned: result.scanned })
+      .set({
+        finishedAt: new Date(), status: "ok", total: result.total, changed: result.changed, scanned: result.scanned,
+        rateRemaining: githubRate.remaining, rateResetAt: githubRate.resetAt,
+      })
       .where(eq(syncRuns.id, run.id));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     result = { ok: false, total: 0, changed: 0, scanned: 0, error: msg };
-    await db.update(syncRuns).set({ finishedAt: new Date(), status: "error", error: msg.slice(0, 400) }).where(eq(syncRuns.id, run.id));
+    await db.update(syncRuns).set({
+      finishedAt: new Date(), status: "error", error: msg.slice(0, 400),
+      rateRemaining: githubRate.remaining, rateResetAt: githubRate.resetAt,
+    }).where(eq(syncRuns.id, run.id));
   }
   return result;
 }
