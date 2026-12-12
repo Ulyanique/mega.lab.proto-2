@@ -65,6 +65,8 @@
 
 ### Этап 3 — CI и проверка серверных сценариев (0.5–1 день)
 
+**Статус:** базовый offline API smoke (`scripts/api-smoke.mjs`) и `npm run check` добавлены в handoff workflow; сценарий проверен на локальном сервере без БД. DB-backed ветки пока требуют тестовой БД.
+
 - В `.github/workflows-updates/ci.yml` оставить `npm ci`, lint, typecheck, contracts, unit, build; добавить запуск production-сервера и health/API smoke без БД.
 - Проверить `/api/health`, `/api/store/*` offline-ответы, отказ чужого Origin, неправильный JSON/превышение тела, `/api/sync` без DB.
 - Добавить минимум API-тестов через общий route/service helper; не зависеть в CI от GitHub API, DATABASE_URL, реальных секретов или system Chrome.
