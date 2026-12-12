@@ -9,7 +9,9 @@
  */
 import { exportFileName, meshToOBJ, meshToSTL, sceneToOBJ, sceneToSTL, sceneTriangleCount, triangleCount } from "@/kernel/export";
 import type { MeshSpec, SceneSpec, Value } from "@/kernel/types";
+import type { Texture } from "three";
 import { downloadBytes, downloadText } from "./download";
+import { optimizeGLB } from "./optimize-gltf";
 
 export type ExportFormat = "stl" | "obj" | "gltf";
 
@@ -77,6 +79,23 @@ export async function exportGLTF(source: unknown, name: string): Promise<ExportR
     if (!root || !("isObject3D" in root)) return { ok: false, message: "no built scene to export as glTF" };
 
     const clone = root.clone(true);
+    const asCanvasTexture = (texture: InstanceType<typeof THREE.Texture>) => {
+      const image = texture.image as { data?: ArrayLike<number>; width?: number; height?: number };
+      if (!image.data || !image.width || !image.height) return texture.clone();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("canvas 2D context unavailable for texture export");
+      const pixels = new Uint8ClampedArray(image.width * image.height * 4);
+      for (let i = 0; i < pixels.length; i++) pixels[i] = image.data[i] ?? 0;
+      context.putImageData(new ImageData(pixels, image.width, image.height), 0, 0);
+      const output = new THREE.CanvasTexture(canvas);
+      output.copy(texture as Texture<HTMLCanvasElement>);
+      output.image = canvas;
+      output.needsUpdate = true;
+      return output;
+    };
     const drop: InstanceType<typeof THREE.Object3D>[] = [];
     clone.traverse((object) => {
       const renderable = object as InstanceType<typeof THREE.Mesh>;
@@ -84,15 +103,10 @@ export async function exportGLTF(source: unknown, name: string): Promise<ExportR
         const materials = Array.isArray(renderable.material) ? renderable.material : [renderable.material];
         const exportMaterials = materials.map((material) => {
           const copy = material.clone();
-          // Procedural previews use Three.js data-backed textures; GLTFExporter expects
-          // CanvasImageSource and drawImage rejects those raw data objects. Keep material
-          // colors and other scalar properties, but omit image maps from this export clone.
-          if ("map" in copy) copy.map = null;
-          if ("normalMap" in copy) copy.normalMap = null;
-          if ("roughnessMap" in copy) copy.roughnessMap = null;
-          if ("metalnessMap" in copy) copy.metalnessMap = null;
-          if ("emissiveMap" in copy) copy.emissiveMap = null;
-          if ("alphaMap" in copy) copy.alphaMap = null;
+          const standard = copy as InstanceType<typeof THREE.MeshStandardMaterial>;
+          for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "alphaMap"] as const) {
+            if (standard[key]) standard[key] = asCanvasTexture(standard[key]);
+          }
           return copy;
         });
         renderable.material = Array.isArray(renderable.material) ? exportMaterials : exportMaterials[0];
@@ -104,9 +118,23 @@ export async function exportGLTF(source: unknown, name: string): Promise<ExportR
 
     const exporter = new GLTFExporter();
     const binary = (await exporter.parseAsync(clone, { binary: true })) as ArrayBuffer;
+    let output: Uint8Array<ArrayBufferLike> = new Uint8Array(binary);
+    let optimizationSkipped = false;
+    try {
+      output = await optimizeGLB(output);
+    } catch {
+      optimizationSkipped = true;
+    }
     const filename = exportFileName(name, "glb");
-    downloadBytes(filename, binary, "model/gltf-binary");
-    return { ok: true, filename, bytes: binary.byteLength, message: `downloaded ${filename} · ${Math.round(binary.byteLength / 1024)} KB` };
+    downloadBytes(filename, output.slice().buffer as ArrayBuffer, "model/gltf-binary");
+    const savedPercent = binary.byteLength ? Math.round((1 - output.byteLength / binary.byteLength) * 100) : 0;
+    const sizeNote = optimizationSkipped ? " · optimization skipped" : savedPercent > 0 ? ` · ${savedPercent}% smaller` : " · optimized";
+    return {
+      ok: true,
+      filename,
+      bytes: output.byteLength,
+      message: `downloaded ${filename} · ${Math.round(output.byteLength / 1024)} KB${sizeNote}`,
+    };
   } catch (error) {
     return { ok: false, message: `glTF failed: ${error instanceof Error ? error.message : String(error)}` };
   }

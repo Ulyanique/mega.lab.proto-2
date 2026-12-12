@@ -214,6 +214,12 @@ try {
   assert.equal(glb.toString("ascii", 0, 4), "glTF", "GLB has the glTF binary magic");
   assert.equal(glb.readUInt32LE(4), 2, "GLB version is 2");
   assert.equal(glb.readUInt32LE(8), glb.byteLength, "GLB header length matches file size");
+  const jsonLength = glb.readUInt32LE(12);
+  assert.equal(glb.toString("ascii", 16, 20), "JSON", "first GLB chunk contains the JSON document");
+  const gltf = JSON.parse(glb.toString("utf8", 20, 20 + jsonLength));
+  assert.ok(Array.isArray(gltf.images) && gltf.images.length > 0, "GLB preserves procedural material textures");
+  assert.ok(gltf.materials?.some((material) => material.normalTexture), "GLB preserves normal maps");
+  assert.ok(gltf.materials?.some((material) => material.pbrMetallicRoughness?.metallicRoughnessTexture), "GLB preserves packed metallic-roughness maps");
 
   assert.deepEqual(pageErrors, [], `unexpected browser errors: ${pageErrors.join("; ")}`);
   assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join("; ")}`);
