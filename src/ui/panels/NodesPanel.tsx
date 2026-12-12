@@ -1,65 +1,17 @@
 "use client";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
-import { NODES, isMat, isMesh, isTex } from "@/kernel/nodes";
-import { groupIdFromNodeType, resolveNodeDefinition } from "@/kernel/groups";
+import { NODES } from "@/kernel/nodes";
+import { resolveNodeDefinition } from "@/kernel/groups";
 import type { GroupDefinition } from "@/kernel/project";
-import { PORT_COLOR, canConnect, type GNode, type PortType, type Tex, type Value } from "@/kernel/types";
-import { constTex, texToCanvas } from "@/kernel/texture";
+import { PORT_COLOR, canConnect, type GNode, type PortType } from "@/kernel/types";
+import NodeCard, { nodeHeight } from "./NodeCard";
 import { useResult } from "../hooks";
 
 const W = 176;
 const HEAD = 22;
 const ROW = 18;
-const TH = 64;
-
-function metrics(n: GNode, groups: GroupDefinition[]) {
-  const d = resolveNodeDefinition(n.type, groups);
-  const rows = Math.max(1, d ? Math.max(d.inputs.length, d.outputs.length) : 1);
-  const thumb = !!d?.outputs.some((o) => o.type === "tex" || o.type === "material");
-  return { d, rows, thumb, h: HEAD + rows * ROW + 6 + (thumb ? TH : 0) };
-}
-
-function nodeLabel(n: GNode, output: Record<string, Value> | undefined, groups: GroupDefinition[]): string {
-  if (n.type === "part.iso" || n.type === "part.catalog") {
-    const mesh = output?.out;
-    if (isMesh(mesh)) return mesh.designation;
-
-    const params = n.params;
-    if (n.type === "part.catalog") return String(params.partId ?? "Catalog Part");
-    const standard = String(params.std ?? "ISO Part");
-    if (standard === "ISO 15") return `Bearing ${String(params.bearing ?? "6204")} · ${standard}`;
-    if (standard === "ISO 53") return `Gear m${String(params.module ?? 2)} z${String(params.teeth ?? 24)} · ${standard}`;
-    const size = String(params.size ?? "M10");
-    const length = String(params.length ?? 40);
-    return `${size}×${length} · ${standard}`;
-  }
-  return resolveNodeDefinition(n.type, groups)?.title ?? n.type;
-}
-
 const portY = (n: GNode, i: number) => n.y + HEAD + i * ROW + ROW / 2 + 1;
-
-function thumbOf(out: Record<string, Value> | undefined, outs: { id: string }[]): Tex | null {
-  if (!out) return null;
-  for (const o of outs) {
-    const v = out[o.id];
-    if (isTex(v)) return v;
-    if (isMat(v)) return v.albedo ?? constTex(8, v.color);
-  }
-  return null;
-}
-
-const Thumb = memo(function Thumb({ tex }: { tex: Tex | null }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    if (ref.current && tex) texToCanvas(tex, ref.current);
-  }, [tex]);
-  return (
-    <div className="th">
-      <canvas ref={ref} width={8} height={8} />
-    </div>
-  );
-});
 
 interface MenuState {
   sx: number;
@@ -224,7 +176,7 @@ export default function NodesPanel() {
         const xb = Math.max(b.x0, b.x1);
         const ya = Math.min(b.y0, b.y1);
         const yb = Math.max(b.y0, b.y1);
-        const hit = graph.nodes.filter((n) => n.x < xb && n.x + W > xa && n.y < yb && n.y + metrics(n, groups).h > ya).map((n) => n.id);
+        const hit = graph.nodes.filter((n) => n.x < xb && n.x + W > xa && n.y < yb && n.y + nodeHeight(n, groups) > ya).map((n) => n.id);
         setSelection(d.additive ? [...new Set([...selectedNodes, ...hit])] : hit);
         setSelEdge(null);
       }
@@ -307,11 +259,10 @@ export default function NodesPanel() {
     let x1 = -1e9;
     let y1 = -1e9;
     for (const n of graph.nodes) {
-      const m = metrics(n, groups);
       x0 = Math.min(x0, n.x);
       y0 = Math.min(y0, n.y);
       x1 = Math.max(x1, n.x + W);
-      y1 = Math.max(y1, n.y + m.h);
+      y1 = Math.max(y1, n.y + nodeHeight(n, groups));
     }
     const k = Math.max(0.25, Math.min(1.2, Math.min((el.clientWidth - 60) / (x1 - x0), (el.clientHeight - 60) / (y1 - y0))));
     setView({ k, x: (el.clientWidth - (x1 - x0) * k) / 2 - x0 * k, y: (el.clientHeight - (y1 - y0) * k) / 2 - y0 * k });
@@ -409,72 +360,18 @@ export default function NodesPanel() {
             })()}
         </svg>
 
-        {graph.nodes.map((n) => {
-          const m = metrics(n, groups);
-          const d = m.d;
-          const err = res.err.get(n.id);
-          const label = nodeLabel(n, res.out.get(n.id), groups);
-          return (
-            <div
-              key={n.id}
-              data-node={n.id}
-              className={`nd ${selectedNodes.includes(n.id) ? "sel1" : ""} ${err ? "err" : ""}`}
-              style={{ left: n.x, top: n.y, width: W, height: m.h }}
-              title={err ?? label}
-              onDoubleClick={(event) => {
-                const groupId = groupIdFromNodeType(n.type);
-                if (groupId) {
-                  event.stopPropagation();
-                  openGroup(groupId);
-                }
-              }}
-            >
-              <div className="nd-h">
-                <b title={label} style={{ fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</b>
-                <span>{d?.origin}</span>
-              </div>
-              {Array.from({ length: m.rows }).map((_, i) => {
-                const inp = d?.inputs[i];
-                const out = d?.outputs[i];
-                return (
-                  <div className="pr" key={i}>
-                    {inp && (
-                      <>
-                        <span
-                          className="pt in"
-                          data-port
-                          data-node={n.id}
-                          data-pid={inp.id}
-                          data-dir="in"
-                          data-type={inp.type}
-                          title={`${inp.label}: ${inp.type}${inp.multi ? " (multi)" : ""}`}
-                          style={{ color: PORT_COLOR[inp.type], borderColor: PORT_COLOR[inp.type], background: connected.has(`${n.id}:${inp.id}:in`) ? PORT_COLOR[inp.type] : undefined }}
-                        />
-                        <span style={{ paddingLeft: 10 }}>{inp.label}</span>
-                      </>
-                    )}
-                    {out && (
-                      <>
-                        <span style={{ marginLeft: "auto", paddingRight: 10 }}>{out.label}</span>
-                        <span
-                          className="pt out"
-                          data-port
-                          data-node={n.id}
-                          data-pid={out.id}
-                          data-dir="out"
-                          data-type={out.type}
-                          title={`${out.label}: ${out.type}`}
-                          style={{ color: PORT_COLOR[out.type], borderColor: PORT_COLOR[out.type], background: connected.has(`${n.id}:${out.id}:out`) ? PORT_COLOR[out.type] : undefined }}
-                        />
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-              {m.thumb && d && <Thumb tex={thumbOf(res.out.get(n.id), d.outputs)} />}
-            </div>
-          );
-        })}
+        {graph.nodes.map((node) => (
+          <NodeCard
+            key={node.id}
+            node={node}
+            groups={groups}
+            output={res.out.get(node.id)}
+            error={res.err.get(node.id)}
+            selected={selectedNodes.includes(node.id)}
+            connected={connected}
+            onOpenGroup={openGroup}
+          />
+        ))}
       </div>
 
       {menu && <AddMenu menu={menu} onPick={pick} onClose={() => setMenu(null)} />}
