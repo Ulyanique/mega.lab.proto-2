@@ -37,8 +37,10 @@ export async function syncNow() {
     if (!response.ok || !accepted.ok) throw new Error(accepted.error ?? "sync request rejected");
 
     const deadline = Date.now() + 90_000;
+    let pollDelay = 1200;
     while (Date.now() < deadline) {
-      await sleep(1200);
+      await sleep(Math.min(pollDelay, Math.max(0, deadline - Date.now())));
+      pollDelay = Math.min(pollDelay * 1.7, 6000);
       const statusResponse = await fetch("/api/sync", { headers: { "x-lab-ui": "1" }, cache: "no-store" });
       if (!statusResponse.ok) throw new Error("sync status unavailable");
       const status = await statusResponse.json() as SyncStatus;
