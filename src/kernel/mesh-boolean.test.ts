@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BoxGeometry } from "three";
+import { isMesh, NODES } from "./nodes";
 import { booleanGeometry, estimateClosedMeshVolume } from "./mesh-boolean";
+import type { MeshSpec } from "./types";
 
 test("closed mesh volume estimate handles indexed box geometry", () => {
   const box = new BoxGeometry(2, 3, 4);
@@ -39,6 +41,32 @@ test("mesh boolean supports subtract and intersect for overlapping closed solids
     a.dispose();
     b.dispose();
   }
+});
+
+test("Boolean graph node exposes the result as a mesh with estimated volume-derived mass", () => {
+  const makeMesh = (designation: string, geometry: BoxGeometry): MeshSpec => {
+    geometry.computeBoundingBox();
+    const bounds = geometry.boundingBox!;
+    return {
+      designation,
+      family: "fixture",
+      geometry,
+      size: [bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z],
+      massG: 8,
+    };
+  };
+  const a = makeMesh("A", new BoxGeometry(2, 2, 2));
+  const bGeometry = new BoxGeometry(2, 2, 2);
+  bGeometry.translate(1, 0, 0);
+  const b = makeMesh("B", bGeometry);
+  const node = NODES.find(({ type }) => type === "mesh.boolean");
+  assert.ok(node, "boolean node is registered for the graph editor");
+  const result = node.run({ p: { operation: "union" }, in: { a, b }, all: {}, res: 32 }).out;
+  assert.ok(isMesh(result));
+  assert.ok(result.massG > 0);
+  result.geometry.dispose();
+  a.geometry.dispose();
+  b.geometry.dispose();
 });
 
 test("mesh boolean rejects an unsupported operation without leaking cloned inputs", () => {
