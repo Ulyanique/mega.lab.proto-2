@@ -182,7 +182,7 @@ export function isSyncing(): boolean {
   return Boolean(g.__labSync);
 }
 
-export function runSync(trigger: "manual" | "auto" | "startup" = "manual"): Promise<SyncResult> {
+export function runSync(trigger: "manual" | "auto" | "startup" | "webhook" = "manual"): Promise<SyncResult> {
   if (g.__labSync) return g.__labSync;
   g.__labSync = doSync(trigger).finally(() => {
     g.__labSync = undefined;

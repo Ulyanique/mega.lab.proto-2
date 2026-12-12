@@ -5,14 +5,14 @@ export class RequestBodyError extends Error {
   }
 }
 
-/** Read JSON incrementally with a hard byte cap; do not buffer unbounded request bodies. */
-export async function readJsonBody(req: Request, maxBytes: number): Promise<unknown> {
+/** Read bytes incrementally with a hard cap; do not buffer unbounded request bodies. */
+export async function readRawBody(req: Request, maxBytes: number): Promise<Uint8Array> {
   const declaredHeader = req.headers.get("content-length");
   if (declaredHeader) {
     const declared = Number(declaredHeader);
     if (Number.isFinite(declared) && declared > maxBytes) throw new RequestBodyError(`request body exceeds ${maxBytes} byte limit`, 413);
   }
-  if (!req.body) throw new RequestBodyError("JSON body required", 400);
+  if (!req.body) throw new RequestBodyError("request body required", 400);
 
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -39,9 +39,14 @@ export async function readJsonBody(req: Request, maxBytes: number): Promise<unkn
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  let text: string;
+  return bytes;
+}
+
+/** Decode UTF-8 JSON from a bounded request body. */
+export async function readJsonBody(req: Request, maxBytes: number): Promise<unknown> {
+  const bytes = await readRawBody(req, maxBytes);
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     return JSON.parse(text) as unknown;
   } catch {
     throw new RequestBodyError("invalid JSON body", 400);

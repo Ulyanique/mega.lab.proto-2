@@ -101,6 +101,8 @@
 
 ### Этап 6 — webhook GitHub (после этапа 1, 1 день)
 
+**Статус:** `POST /api/webhooks/github` добавлен: HMAC SHA-256, streaming body cap 1 MiB, фильтр push/owner, durable dedupe по delivery ID с 30-дневным retention, быстрая постановка через `after()` и общий sync singleton. Нужны реальная настройка GitHub webhook и интеграционная проверка с БД; потеря фоновой задачи после аварийного завершения инстанса всё ещё компенсируется периодическим sync.
+
 - Добавить `POST /api/webhooks/github` только для `push` нужного owner/repo; проверить HMAC SHA-256 по сырому body через `timingSafeEqual`, проверить длину сигнатуры и лимит тела.
 - Не вызывать полный sync внутри webhook; дедуплицировать delivery ID, поставить событие в очередь/отметить реестр dirty.
 - Вернуть быстрый 202, запускать тот же singleton sync worker; polling scheduler оставить как страховку.

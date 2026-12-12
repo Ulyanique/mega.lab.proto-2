@@ -67,4 +67,7 @@ const syncStart = await request("/api/sync?wait=0", {
 assert.equal(syncStart.response.status, 200);
 assert.equal(syncStart.body.offline, true, "offline sync must not enqueue work");
 
-console.log("API smoke passed: health, offline registry/store/sync, same-origin mutation guard.");
+const webhookUnconfigured = await request("/api/webhooks/github", { method: "POST", body: "{}" });
+assert.equal(webhookUnconfigured.response.status, 503, "webhook must stay closed without a configured secret");
+
+console.log("API smoke passed: offline registry/store/sync, mutation guard, webhook default-closed.");

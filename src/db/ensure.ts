@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS capability_pins (
   source text NOT NULL,
   pinned_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS webhook_deliveries (
+  delivery_id text PRIMARY KEY,
+  received_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS saved_docs (
   kind text NOT NULL,
   id text NOT NULL,

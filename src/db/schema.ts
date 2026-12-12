@@ -62,6 +62,11 @@ export const capabilityPins = pgTable("capability_pins", {
 });
 
 /** Workspaces (layouts) and projects (node graphs) share one table. */
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  deliveryId: text("delivery_id").primaryKey(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const savedDocs = pgTable(
   "saved_docs",
   {
