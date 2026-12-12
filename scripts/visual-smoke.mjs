@@ -186,6 +186,35 @@ try {
   assert.equal(stl.byteLength, 84 + stlTriangles * 50, "binary STL layout is 84 + n×50 bytes");
   assert.ok(stlTriangles > 100, `part mesh should be detailed, got ${stlTriangles} triangles`);
 
+  // glTF/GLB comes from the live ViewEngine scene (STL/OBJ remain pure contract exports).
+  await page.getByLabel("panel type").first().selectOption("nodes");
+  const sceneOutNode = page.locator(".nd").filter({ hasText: "Scene Out" }).first();
+  await sceneOutNode.click({ position: { x: 30, y: 12 } });
+  await sceneOutNode.waitFor({ state: "visible" });
+  await page.waitForFunction((id) => document.querySelector(`.nd[data-node="${id}"]`)?.classList.contains("sel1"), await sceneOutNode.getAttribute("data-node"), { timeout: 15_000 });
+  await page.getByLabel("panel type").first().selectOption("viewport");
+  const glbButton = page.getByRole("button", { name: "Export preview as GLB" });
+  await glbButton.waitFor({ state: "visible", timeout: 20_000 });
+  const toastPromise = page.waitForFunction(() => {
+    const text = document.querySelector(".toast")?.textContent ?? "";
+    return text.startsWith("downloaded ") && text.endsWith(" KB") || text.startsWith("glTF failed:") || text.startsWith("no built scene");
+  }, null, { timeout: 30_000 }).then(() => page.locator(".toast").textContent()).catch(() => null);
+  const glbDownloadPromise = page.waitForEvent("download", { timeout: 30_000 }).catch(() => null);
+  await glbButton.click();
+  const [glbDownload, toast] = await Promise.all([glbDownloadPromise, toastPromise]);
+  if (!glbDownload) {
+    const buttonState = await glbButton.evaluate((button) => ({ disabled: button.disabled, text: button.textContent }));
+    throw new Error(`GLB export did not download a file: ${toast ?? "no toast"}; button=${JSON.stringify(buttonState)}; pageErrors=${pageErrors.join(" | ")}; consoleErrors=${consoleErrors.join(" | ")}`);
+  }
+  assert.match(glbDownload.suggestedFilename(), /\.glb$/, "GLB export downloads a .glb file");
+  const glbPath = resolve(outputDir, glbDownload.suggestedFilename());
+  await glbDownload.saveAs(glbPath);
+  const glb = await readFile(glbPath);
+  assert.ok(glb.byteLength > 20, "GLB contains a JSON chunk and binary header");
+  assert.equal(glb.toString("ascii", 0, 4), "glTF", "GLB has the glTF binary magic");
+  assert.equal(glb.readUInt32LE(4), 2, "GLB version is 2");
+  assert.equal(glb.readUInt32LE(8), glb.byteLength, "GLB header length matches file size");
+
   assert.deepEqual(pageErrors, [], `unexpected browser errors: ${pageErrors.join("; ")}`);
   assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join("; ")}`);
   console.log(`Visual smoke passed at ${baseURL}; screenshots: ${outputDir}`);

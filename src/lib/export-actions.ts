@@ -79,8 +79,26 @@ export async function exportGLTF(source: unknown, name: string): Promise<ExportR
     const clone = root.clone(true);
     const drop: InstanceType<typeof THREE.Object3D>[] = [];
     clone.traverse((object) => {
-      const any = object as unknown as { isPoints?: boolean; isSprite?: boolean; isLine?: boolean };
-      if (any.isPoints || any.isSprite || any.isLine) drop.push(object as InstanceType<typeof THREE.Object3D>);
+      const renderable = object as InstanceType<typeof THREE.Mesh>;
+      if (renderable.isMesh) {
+        const materials = Array.isArray(renderable.material) ? renderable.material : [renderable.material];
+        const exportMaterials = materials.map((material) => {
+          const copy = material.clone();
+          // Procedural previews use Three.js data-backed textures; GLTFExporter expects
+          // CanvasImageSource and drawImage rejects those raw data objects. Keep material
+          // colors and other scalar properties, but omit image maps from this export clone.
+          if ("map" in copy) copy.map = null;
+          if ("normalMap" in copy) copy.normalMap = null;
+          if ("roughnessMap" in copy) copy.roughnessMap = null;
+          if ("metalnessMap" in copy) copy.metalnessMap = null;
+          if ("emissiveMap" in copy) copy.emissiveMap = null;
+          if ("alphaMap" in copy) copy.alphaMap = null;
+          return copy;
+        });
+        renderable.material = Array.isArray(renderable.material) ? exportMaterials : exportMaterials[0];
+      }
+      const flags = object as unknown as { isPoints?: boolean; isSprite?: boolean; isLine?: boolean };
+      if (flags.isPoints || flags.isSprite || flags.isLine) drop.push(object);
     });
     for (const object of drop) object.parent?.remove(object);
 
