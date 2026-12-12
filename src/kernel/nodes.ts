@@ -4,6 +4,7 @@ import { presetMaterial, MATERIAL_PRESETS } from "./presets";
 import { BEARINGS, SIZES, STANDARDS, buildPart } from "./parts";
 import { FX_NAMES, FX_PRESETS } from "./fx";
 import { DEFAULT_TERRAIN } from "./terrain";
+import { booleanGeometry } from "./mesh-boolean";
 import { procmatToMaterial, type ProcmatDoc } from "./procmat";
 import { buildCatalogPart, PART_IDS } from "./upstream/parts-lab-4/adapter";
 import type { Quality } from "./upstream/parts-lab-4/engine/build";
@@ -470,6 +471,34 @@ export const NODES: NodeDef[] = [
       F("width", "width mm", 12, 2, 60, 1, { showIf: (p) => p.std === "ISO 53" }),
     ],
     run: ({ p }) => ({ out: buildPart(p) }),
+  },
+  {
+    type: "mesh.boolean",
+    title: "Boolean",
+    cat: "Mesh",
+    origin: "hub",
+    inputs: [port("a", "A", "mesh"), port("b", "B", "mesh")],
+    outputs: [port("out", "mesh", "mesh")],
+    params: [E("operation", "operation", ["union", "subtract", "intersect"], "union")],
+    run: ({ p, in: inp }) => {
+      if (!isMesh(inp.a) || !isMesh(inp.b)) throw new Error("boolean requires two mesh inputs");
+      const geometry = booleanGeometry(inp.a.geometry, inp.b.geometry, s(p, "operation") as "union" | "subtract" | "intersect");
+      const bounds = geometry.boundingBox;
+      if (!bounds || geometry.attributes.position.count === 0) {
+        geometry.dispose();
+        throw new Error("boolean produced an empty mesh");
+      }
+      const size = [bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z] as [number, number, number];
+      return {
+        out: {
+          designation: `${inp.a.designation} ${s(p, "operation")} ${inp.b.designation}`,
+          family: "boolean",
+          geometry,
+          size,
+          massG: s(p, "operation") === "union" ? inp.a.massG + inp.b.massG : 0,
+        } satisfies MeshSpec,
+      };
+    },
   },
   {
     type: "part.catalog",
