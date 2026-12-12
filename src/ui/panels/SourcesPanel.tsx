@@ -16,6 +16,8 @@ interface Src {
   capabilities: string[];
   contract: Record<string, unknown> | null;
   contractStatus: string;
+  contentHash: string | null;
+  lastDiff: { added: number; removed: number; changed: number; total: number } | null;
   homepage: string | null;
   htmlUrl: string;
   stars: number;
@@ -335,6 +337,7 @@ function FragmentRow({ s, champion, open, toggle, onStatus, onDemo }: { s: Src; 
                 github
               </a>
             </div>
+            {s.lastDiff && <div className="dim">contract changes: +{s.lastDiff.added} −{s.lastDiff.removed} ~{s.lastDiff.changed} · {s.lastDiff.total} provided</div>}
             <div className="dim">
               score:{" "}
               {Object.entries(s.scoreParts)
