@@ -126,6 +126,7 @@ const history = createHistory<Graph>(100);
 let clipboard: { nodes: GNode[]; edges: GEdge[]; external: GEdge[]; keepInputs: boolean; pastes: number } | null = null;
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let localProjectTimer: ReturnType<typeof setTimeout> | null = null;
 let wsTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function putDoc(kind: "project" | "workspace", id: string, name: string, data: unknown) {
@@ -155,6 +156,23 @@ export const useLab = create<LabState>((set, get) => {
     }, 1500);
   };
 
+  const scheduleLocalProjectPersist = () => {
+    if (localProjectTimer) clearTimeout(localProjectTimer);
+    localProjectTimer = setTimeout(() => {
+      localProjectTimer = null;
+      LS.set("lab.projectDocument", get().projectDocument);
+    }, 250);
+  };
+
+  const flushLocalProjectPersist = () => {
+    if (!localProjectTimer) return;
+    clearTimeout(localProjectTimer);
+    localProjectTimer = null;
+    LS.set("lab.projectDocument", get().projectDocument);
+  };
+
+  if (typeof window !== "undefined") window.addEventListener("pagehide", flushLocalProjectPersist);
+
   const commit = (graph: Graph, evaluateNow = true, persist = true, opts: { key?: string; history?: boolean } = {}) => {
     const s = get();
     const ctx = `${s.projectId}|${s.graphId}|${s.groupPath.join("/")}`;
@@ -172,8 +190,7 @@ export const useLab = create<LabState>((set, get) => {
     set({ graph, projectDocument, canUndo: history.canUndo, canRedo: history.canRedo });
     if (evaluateNow) scheduleEvaluate(graph, 70, get().projectDocument.groups);
     if (persist) {
-      LS.set("lab.graph", graph); // legacy recovery path
-      LS.set("lab.projectDocument", projectDocument);
+      scheduleLocalProjectPersist();
       scheduleProjectSave();
     }
   };
