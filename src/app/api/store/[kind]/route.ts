@@ -5,19 +5,12 @@ import { ensureSchema } from "@/db/ensure";
 import { savedDocs } from "@/db/schema";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { validateProject } from "@/kernel/project";
+import { readJsonBody, RequestBodyError } from "@/lib/request-body";
 
 export const dynamic = "force-dynamic";
 
 const KINDS = new Set(["workspace", "project"]);
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
-
-async function readJsonBody(req: Request): Promise<unknown> {
-  const declaredSize = Number(req.headers.get("content-length") ?? 0);
-  if (declaredSize > MAX_BODY_BYTES) throw new RangeError("request body exceeds 8 MiB limit");
-  const text = await req.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) throw new RangeError("request body exceeds 8 MiB limit");
-  return JSON.parse(text) as unknown;
-}
 
 async function kindOf(ctx: { params: Promise<{ kind: string }> }) {
   const { kind } = await ctx.params;
@@ -50,10 +43,10 @@ export async function PUT(req: Request, ctx: { params: Promise<{ kind: string }>
   if (!kind) return NextResponse.json({ error: "unknown kind" }, { status: 404 });
   let body: unknown;
   try {
-    body = await readJsonBody(req);
+    body = await readJsonBody(req, MAX_BODY_BYTES);
   } catch (error) {
-    const tooLarge = error instanceof RangeError;
-    return NextResponse.json({ error: tooLarge ? error.message : "invalid JSON body" }, { status: tooLarge ? 413 : 400 });
+    const status = error instanceof RequestBodyError ? error.status : 400;
+    return NextResponse.json({ error: error instanceof Error ? error.message : "invalid JSON body" }, { status });
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "JSON object required" }, { status: 400 });
   const doc = body as { id?: unknown; name?: unknown; data?: unknown };

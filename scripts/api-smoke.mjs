@@ -41,6 +41,20 @@ const crossSite = await request("/api/store/workspace", {
 });
 assert.equal(crossSite.response.status, 403, "cross-origin mutation must be rejected");
 
+const invalidPatch = await request("/api/sources/demo", {
+  method: "PATCH",
+  headers: mutationHeaders,
+  body: JSON.stringify({ status: "administrator" }),
+});
+assert.equal(invalidPatch.response.status, 400, "unknown source status must be rejected before database access");
+
+const oversizedPatch = await request("/api/sources/demo", {
+  method: "PATCH",
+  headers: mutationHeaders,
+  body: JSON.stringify({ status: "watch", extra: "x".repeat(20_000) }),
+});
+assert.equal(oversizedPatch.response.status, 413, "oversized source patch must be rejected");
+
 const syncStatus = await request("/api/sync", { headers: { origin: new URL(base).origin } });
 assert.equal(syncStatus.response.status, 200);
 assert.equal(syncStatus.body.offline, true);

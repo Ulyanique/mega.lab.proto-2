@@ -89,6 +89,8 @@
 
 ### Этап 5 — безопасность и hardening (1–2 дня)
 
+**Статус:** PATCH источника ограничен 16 KiB, body читается потоково с hard cap, поля/status/capability/source name валидируются до обращения к БД; API smoke покрывает malformed status и oversized body.
+
 - Ограничить размер и формат PATCH источников; строго валидировать status/pin/unpin и длины полей.
 - Определить deployment-модель: если один общий публичный хаб — добавить пользовательскую auth/roles перед сохранением в общий Postgres; same-origin guard сам по себе не является аутентификацией.
 - Проверить CSP/headers на preview и production (включая iframe embed); поддерживать только реально нужные iframe capabilities.
