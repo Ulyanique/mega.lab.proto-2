@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useLab } from "@/store/lab";
 import { PANELS, leaves } from "@/store/dock";
 import { NODES } from "@/kernel/nodes";
@@ -29,7 +30,19 @@ export async function syncNow() {
 }
 
 export default function Palette() {
-  const s = useLab();
+  const s = useLab(useShallow((state) => ({
+    workspaces: state.workspaces,
+    projects: state.projects,
+    graph: state.graph,
+    graphId: state.graphId,
+    projectDocument: state.projectDocument,
+    selectedNodes: state.selectedNodes,
+    groupPath: state.groupPath,
+    palette: state.palette,
+    canUndo: state.canUndo,
+    canRedo: state.canRedo,
+    setPalette: state.setPalette,
+  })));
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
   const ref = useRef<HTMLInputElement>(null);

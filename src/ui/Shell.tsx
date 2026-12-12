@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useLab } from "@/store/lab";
 import DockView from "./Dock";
 import Palette from "./Palette";
@@ -54,7 +55,15 @@ function Icon({ d }: { d: string }) {
 }
 
 export default function Shell() {
-  const { workspaces, workspaceId, setWorkspace, hydrate, toast, setPalette, palette, density } = useLab();
+  const { workspaces, workspaceId, setWorkspace, hydrate, toast, setPalette, density } = useLab(useShallow((s) => ({
+    workspaces: s.workspaces,
+    workspaceId: s.workspaceId,
+    setWorkspace: s.setWorkspace,
+    hydrate: s.hydrate,
+    toast: s.toast,
+    setPalette: s.setPalette,
+    density: s.density,
+  })));
   const projectName = useLab((st) => st.projectDocument.name);
   const graphName = useLab((st) => st.graph.name);
   const groupDepth = useLab((st) => st.groupPath.length);
@@ -91,7 +100,6 @@ export default function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [setPalette, settingsOpen]);
 
-  void palette;
   const errs = res.err.size;
 
   return (
