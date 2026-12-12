@@ -38,7 +38,7 @@
 
 **1.1. Зафиксировать контракт sync API**
 
-**Статус:** `POST /api/sync?wait=0` возвращает `runId`, конкурирующий запрос в одном инстансе переиспользует текущую задачу, а `GET /api/sync?id=...` адресует конкретный запуск; UI использует bounded backoff и прекращает клиентский polling при размонтировании Palette. Offline-путь проверен API smoke. Остаются DB-backed проверки параллельного POST/статусов.
+**Статус:** `POST /api/sync?wait=0` возвращает `runId`, конкурирующий запрос в одном инстансе переиспользует текущую задачу, а `GET /api/sync?id=...` адресует конкретный запуск; UI использует bounded backoff и прекращает клиентский polling при размонтировании Palette. Offline-путь проверен API smoke. Добавлен opt-in PostgreSQL integration test (`TEST_DATABASE_URL`, `npm run test:integration:sync`) для coalescing, persisted run status и GET by ID; в текущем sandbox он пропущен, так как тестовая БД не настроена. Перед CI-готовностью его ещё нужно реально запустить на выделенной БД и дополнить проверкой HTTP параллельного POST.
 
 - Описать состояния `idle | running | ok | error | offline`, идентификатор запуска и метки времени.
 - `POST /api/sync`: ручной запуск; если запуск уже идёт — возвращать тот же `runId`, не начинать второй.
