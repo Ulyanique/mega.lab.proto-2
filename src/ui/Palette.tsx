@@ -29,19 +29,20 @@ export async function syncNow() {
   say("checking upstream …");
   try {
     const response = await fetch("/api/sync?wait=0", { method: "POST", headers: { "x-lab-ui": "1" } });
-    const accepted = await response.json() as { ok?: boolean; offline?: boolean; message?: string; error?: string };
+    const accepted = await response.json() as { ok?: boolean; offline?: boolean; message?: string; error?: string; runId?: number };
     if (accepted.offline) {
       say(accepted.message ?? "live sync unavailable offline");
       return;
     }
     if (!response.ok || !accepted.ok) throw new Error(accepted.error ?? "sync request rejected");
+    if (!Number.isSafeInteger(accepted.runId) || (accepted.runId ?? 0) < 1) throw new Error("sync response omitted its run id");
 
     const deadline = Date.now() + 90_000;
     let pollDelay = 1200;
     while (Date.now() < deadline) {
       await sleep(Math.min(pollDelay, Math.max(0, deadline - Date.now())));
       pollDelay = Math.min(pollDelay * 1.7, 6000);
-      const statusResponse = await fetch("/api/sync", { headers: { "x-lab-ui": "1" }, cache: "no-store" });
+      const statusResponse = await fetch(`/api/sync?id=${accepted.runId}`, { headers: { "x-lab-ui": "1" }, cache: "no-store" });
       if (!statusResponse.ok) throw new Error("sync status unavailable");
       const status = await statusResponse.json() as SyncStatus;
       if (status.offline) {

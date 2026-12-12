@@ -176,30 +176,69 @@ export interface SyncResult {
   skipped?: boolean;
 }
 
-const g = globalThis as typeof globalThis & { __labSync?: Promise<SyncResult> };
+type SyncTrigger = "manual" | "auto" | "startup" | "webhook";
+interface SyncTask {
+  runId: Promise<number | null>;
+  result: Promise<SyncResult>;
+}
+
+const g = globalThis as typeof globalThis & { __labSync?: SyncTask };
 
 export function isSyncing(): boolean {
   return Boolean(g.__labSync);
 }
 
-export function runSync(trigger: "manual" | "auto" | "startup" | "webhook" = "manual"): Promise<SyncResult> {
+export function startSync(trigger: SyncTrigger = "manual"): SyncTask {
   if (g.__labSync) return g.__labSync;
-  g.__labSync = doSync(trigger).finally(() => {
-    g.__labSync = undefined;
-  });
-  return g.__labSync;
+  let setRunId!: (id: number | null) => void;
+  const runId = new Promise<number | null>((resolve) => { setRunId = resolve; });
+  const task: SyncTask = {
+    runId,
+    result: doSync(trigger, setRunId).finally(() => {
+      if (g.__labSync === task) g.__labSync = undefined;
+    }),
+  };
+  g.__labSync = task;
+  return task;
 }
 
-async function doSync(trigger: string): Promise<SyncResult> {
-  await ensureSchema();
-  await seedIfEmpty();
+export function runSync(trigger: SyncTrigger = "manual"): Promise<SyncResult> {
+  return startSync(trigger).result;
+}
 
-  const [last] = await db.select().from(syncRuns).orderBy(desc(syncRuns.id)).limit(1);
+async function doSync(trigger: string, setRunId: (id: number | null) => void): Promise<SyncResult> {
+  try {
+    await ensureSchema();
+    await seedIfEmpty();
+  } catch (error) {
+    setRunId(null);
+    throw error;
+  }
+
+  let last: typeof syncRuns.$inferSelect | undefined;
+  try {
+    [last] = await db.select().from(syncRuns).orderBy(desc(syncRuns.id)).limit(1);
+  } catch (error) {
+    setRunId(null);
+    throw error;
+  }
   if (trigger === "manual" && last?.finishedAt && last.status === "ok" && Date.now() - last.finishedAt.getTime() < 15_000) {
+    setRunId(last.id);
     return { ok: true, total: last.total, changed: last.changed, scanned: last.scanned, skipped: true };
   }
 
-  const [run] = await db.insert(syncRuns).values({ trigger }).returning({ id: syncRuns.id });
+  let run: { id: number } | undefined;
+  try {
+    [run] = await db.insert(syncRuns).values({ trigger }).returning({ id: syncRuns.id });
+  } catch (error) {
+    setRunId(null);
+    throw error;
+  }
+  if (!run) {
+    setRunId(null);
+    throw new Error("sync run could not be created");
+  }
+  setRunId(run.id);
   let result: SyncResult = { ok: false, total: 0, changed: 0, scanned: 0 };
   try {
     const list = await fetchRepoList();
