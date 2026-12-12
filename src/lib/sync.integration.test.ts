@@ -3,12 +3,13 @@ import { test } from "node:test";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
-test("concurrent sync requests share one run id and one persisted run", { skip: !databaseUrl }, async () => {
-  assert.ok(databaseUrl, "TEST_DATABASE_URL is required for PostgreSQL integration tests");
+test("concurrent sync tasks share one run id and persisted SQLite status", { skip: !databaseUrl }, async () => {
+  assert.ok(databaseUrl, "TEST_DATABASE_URL must point to an isolated SQLite test database");
+  assert.ok(databaseUrl.startsWith("file:"), "integration tests require a local SQLite file URL");
   const previousDatabaseUrl = process.env.DATABASE_URL;
   process.env.DATABASE_URL = databaseUrl;
 
-  const [{ startSync }, { db, pool }, { ensureSchema }, { sourceEvents, sources, syncRuns }, { eq }, { GET }] = await Promise.all([
+  const [{ startSync }, { db, client }, { ensureSchema }, { sourceEvents, sources, syncRuns }, { eq, desc }, { GET, POST }] = await Promise.all([
     import("./sync"),
     import("@/db"),
     import("@/db/ensure"),
@@ -17,13 +18,16 @@ test("concurrent sync requests share one run id and one persisted run", { skip: 
     import("@/app/api/sync/route"),
   ]);
   const originalFetch = globalThis.fetch;
+  const previousCronSecret = process.env.CRON_SECRET;
+  delete process.env.CRON_SECRET;
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const fixtureRepo = `sync-fixture-${suffix}`;
   const sentinelSource = `sync-sentinel-${suffix}`;
-  let runId: number | null = null;
+  const runIds: number[] = [];
 
   try {
     await ensureSchema();
+    assert.equal((await db.select().from(syncRuns).limit(1)).length, 0, "TEST_DATABASE_URL must refer to a fresh, isolated database");
     // Prevent seedIfEmpty from writing the bundled production snapshot into this test database.
     await db.insert(sources).values({ name: sentinelSource }).onConflictDoNothing();
 
@@ -49,7 +53,7 @@ test("concurrent sync requests share one run id and one persisted run", { skip: 
     const [firstId, secondId, result] = await Promise.all([first.runId, second.runId, first.result]);
 
     assert.ok(firstId && firstId > 0);
-    runId = firstId;
+    runIds.push(firstId);
     assert.equal(secondId, firstId);
     assert.equal(result.ok, true);
     assert.equal(result.total, 1);
@@ -73,13 +77,30 @@ test("concurrent sync requests share one run id and one persisted run", { skip: 
       headers: { origin: "http://localhost", "x-lab-ui": "1" },
     }));
     assert.equal(invalidIdResponse.status, 400);
+
+    const postRequest = () => new Request("http://localhost/api/sync", {
+      method: "POST",
+      headers: { origin: "http://localhost" },
+    });
+    const [postA, postB] = await Promise.all([POST(postRequest()), POST(postRequest())]);
+    assert.equal(postA.status, 200);
+    assert.equal(postB.status, 200);
+    const [postResultA, postResultB] = await Promise.all([postA.json(), postB.json()]) as Array<{ ok: boolean; total: number }>;
+    assert.equal(postResultA.ok, true);
+    assert.deepEqual(postResultB, postResultA);
+    assert.equal(repoListRequests, 2, "concurrent HTTP POSTs share the active sync request");
+    const allRuns = await db.select().from(syncRuns).orderBy(desc(syncRuns.id));
+    assert.equal(allRuns.length, 2, "the parallel HTTP POST pair created one additional run");
+    runIds.push(allRuns[0].id);
   } finally {
     globalThis.fetch = originalFetch;
+    if (previousCronSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previousCronSecret;
     await db.delete(sourceEvents).where(eq(sourceEvents.source, fixtureRepo));
     await db.delete(sources).where(eq(sources.name, fixtureRepo));
     await db.delete(sources).where(eq(sources.name, sentinelSource));
-    if (runId !== null) await db.delete(syncRuns).where(eq(syncRuns.id, runId));
-    await pool.end();
+    for (const runId of runIds) await db.delete(syncRuns).where(eq(syncRuns.id, runId));
+    await client?.close();
     if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previousDatabaseUrl;
   }

@@ -16,7 +16,7 @@
 | `content_hash` + `last_diff` ингестированных каталогов | Показывает не просто новый push, а реальные добавления/изменения/удаления материалов | Взять для каталогов контрактов/образцов; не хешировать README или неструктурированный весь репозиторий |
 | Инкрементальная ингестия каталогов, bounded pool для GitHub-запросов и fallback через Contents API | Устойчивее к raw-host/API ограничениям и ограничивает параллельную нагрузку | Перенести алгоритмические принципы, не копировать таблицы/схему соседа |
 | `npm run check` как единая команда разработчика | Удобный локальный быстрый gate | Добавить как алиас lint + typecheck + unit tests (CI остаётся явным) |
-| Встроенный PGlite рядом с Postgres | Полноценная локальная персистентность без внешней БД | Не включать автоматически в этот цикл: сначала сравнить размер WASM, режимы Vercel/серверлес, миграции, конкурентность и сохранность файлов. Текущий честный offline snapshot предпочтительнее незаметной локальной БД |
+| Встроенная SQLite/libSQL | Простая локальная персистентность и возможность удалённого hosted libSQL | Выбрана вместо PostgreSQL; локальный `file:` режим — по явному `DATABASE_URL`, hosted libSQL нужен для persistence в serverless deployment. PostgreSQL data migration — отдельный ручной шаг |
 | Персональная модель данных и «сырые» буферы `MeshData` | В текущий контрактный граф не вписываются | Не переносить: `mesh/1`, `scene/1`, `lab.project/1` в proto-2 лучше соответствуют типизированному ядру |
 
 Ранее уже заимствованы и проверены: экспорт STL/OBJ, Chromium export drill, единый `AGENTS.md`, правила тестирования и `.env.example` — см. `docs/EXCHANGE-mega-lab-proto-1.md`.
@@ -38,7 +38,7 @@
 
 **1.1. Зафиксировать контракт sync API**
 
-**Статус:** `POST /api/sync?wait=0` возвращает `runId`, конкурирующий запрос в одном инстансе переиспользует текущую задачу, а `GET /api/sync?id=...` адресует конкретный запуск; UI использует bounded backoff и прекращает клиентский polling при размонтировании Palette. Offline-путь проверен API smoke. Добавлен opt-in PostgreSQL integration test (`TEST_DATABASE_URL`, `npm run test:integration:sync`) для coalescing, persisted run status и GET by ID; в текущем sandbox он пропущен, так как тестовая БД не настроена. Перед CI-готовностью его ещё нужно реально запустить на выделенной БД и дополнить проверкой HTTP параллельного POST.
+**Статус:** `POST /api/sync?wait=0` возвращает `runId`, конкурирующий запрос в одном инстансе переиспользует текущую задачу, а `GET /api/sync?id=...` адресует конкретный запуск; UI использует bounded backoff и прекращает клиентский polling при размонтировании Palette. Offline-путь проверен API smoke. Добавлен opt-in SQLite integration test (`TEST_DATABASE_URL=file:...`, `npm run test:integration:sync`) на libSQL/SQLite: coalescing, persisted run status и GET by ID прошли против реального локального SQLite файла. Тот же integration test проверяет параллельные HTTP POST и подтверждает, что они создают только один дополнительный run.
 
 - Описать состояния `idle | running | ok | error | offline`, идентификатор запуска и метки времени.
 - `POST /api/sync`: ручной запуск; если запуск уже идёт — возвращать тот же `runId`, не начинать второй.
@@ -95,7 +95,7 @@
 **Статус:** PATCH источника ограничен 16 KiB, body читается потоково с hard cap, поля/status/capability/source name валидируются до обращения к БД; API smoke покрывает malformed status и oversized body.
 
 - Ограничить размер и формат PATCH источников; строго валидировать status/pin/unpin и длины полей.
-- Определить deployment-модель: если один общий публичный хаб — добавить пользовательскую auth/roles перед сохранением в общий Postgres; same-origin guard сам по себе не является аутентификацией.
+- Определить deployment-модель: если один общий публичный хаб — добавить пользовательскую auth/roles перед сохранением в общую SQLite/libSQL базу; same-origin guard сам по себе не является аутентификацией.
 - Проверить CSP/headers на preview и production (включая iframe embed); поддерживать только реально нужные iframe capabilities.
 - Уточнить политику SSRF/URL для Embed и будущих серверных fetch: сервер никогда не должен ходить по произвольному URL пользователя.
 - Разобрать `npm audit` отдельно: текущие 4 умеренные находились в dev tree; `npm audit --omit=dev` на текущем lockfile сообщил 0 runtime уязвимостей. Обновлять точечно и прогонять build/smoke, не выполнять бездумный `audit fix --force`.
@@ -116,8 +116,8 @@
 ### Этап 7 — архитектурные решения по расширению (отдельные RFC)
 
 Не брать в один PR с текущим hardening:
-- **PGlite**: прототип, benchmark на cold start/размер сборки/персистентность и решение по hosting; не заменять offline snapshot, пока цифры не подтверждают выгоду.
-- **glTF/GLB**: уже есть `exportGLTF` adapter; подключить кнопку в Viewport/Inspector с тестом реального скачивания и проверить многоматериальные сцены.
+- **SQLite/libSQL**: выбран вместо PostgreSQL; дальше оценить migration path для существующих данных, write contention для нескольких serverless инстансов и backups hosted libSQL. Локальный SQLite file — один процесс/постоянный диск.
+- **glTF/GLB**: GLB-кнопка Viewport и smoke-проверка скачивания реализованы; отдельно проверить экспорт многоматериальных сцен и сохранение процедурных текстур.
 - **Группы/проекты**: stress-tests глубоких групп, ungroup/inline, миграции схемы и явное поведение unresolved module pins.
 - **SDK/conformance harness**: отдельный пакет для контрактов после стабильной версии JSON schemas и golden test suite.
 
@@ -128,6 +128,6 @@
 3. PR B: содержание каталога/hash/diff + rate-limit visibility.
 4. PR C: CI API smoke и единый `npm run check`.
 5. PR D: измерение и memo/drag batching — только по подтверждённому профилю.
-6. RFC: PGlite; webhook после появления надёжной очереди/sync status.
+6. SQLite/libSQL follow-up: persistence and migration policy; webhook после появления надёжной очереди/sync status.
 
 Так мы сначала закрываем текущий эксплуатационный риск синка, а затем используем наиболее практичные идеи proto-1, не копируя его архитектуру или данные без необходимости.
