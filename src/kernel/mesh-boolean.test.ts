@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BoxGeometry } from "three";
-import { booleanGeometry } from "./mesh-boolean";
+import { booleanGeometry, estimateClosedMeshVolume } from "./mesh-boolean";
+
+test("closed mesh volume estimate handles indexed box geometry", () => {
+  const box = new BoxGeometry(2, 3, 4);
+  assert.ok(Math.abs(estimateClosedMeshVolume(box) - 24) < 1e-6);
+  box.dispose();
+});
 
 test("mesh boolean union returns a distinct bounded geometry without mutating inputs", () => {
   const a = new BoxGeometry(2, 2, 2);

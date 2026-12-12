@@ -4,7 +4,7 @@ import { presetMaterial, MATERIAL_PRESETS } from "./presets";
 import { BEARINGS, SIZES, STANDARDS, buildPart } from "./parts";
 import { FX_NAMES, FX_PRESETS } from "./fx";
 import { DEFAULT_TERRAIN } from "./terrain";
-import { booleanGeometry } from "./mesh-boolean";
+import { booleanGeometry, estimateClosedMeshVolume } from "./mesh-boolean";
 import { procmatToMaterial, type ProcmatDoc } from "./procmat";
 import { buildCatalogPart, PART_IDS } from "./upstream/parts-lab-4/adapter";
 import type { Quality } from "./upstream/parts-lab-4/engine/build";
@@ -489,13 +489,21 @@ export const NODES: NodeDef[] = [
         throw new Error("boolean produced an empty mesh");
       }
       const size = [bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z] as [number, number, number];
+      const volume = estimateClosedMeshVolume(geometry);
+      const volumeA = estimateClosedMeshVolume(inp.a.geometry);
+      const volumeB = estimateClosedMeshVolume(inp.b.geometry);
+      const densityA = volumeA > 0 ? inp.a.massG / volumeA : 0;
+      const densityB = volumeB > 0 ? inp.b.massG / volumeB : densityA;
+      const density = s(p, "operation") === "union" && volumeA + volumeB > 0
+        ? (inp.a.massG + inp.b.massG) / (volumeA + volumeB)
+        : densityA;
       return {
         out: {
           designation: `${inp.a.designation} ${s(p, "operation")} ${inp.b.designation}`,
           family: "boolean",
           geometry,
           size,
-          massG: s(p, "operation") === "union" ? inp.a.massG + inp.b.massG : 0,
+          massG: volume * (density || densityB),
         } satisfies MeshSpec,
       };
     },
