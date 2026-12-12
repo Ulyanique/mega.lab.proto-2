@@ -1,5 +1,5 @@
 {
-  "name": "nextjs-postgresql-template",
+  "name": "labs-hub",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -14,24 +14,20 @@
     "drill:export": "tsx scripts/export-drill.ts"
   },
   "dependencies": {
-    "@sparticuz/chromium": "^158.0.1",
     "@types/three": "^0.187.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "dotenv": "17.3.1",
     "drizzle-orm": "0.45.2",
     "next": "16.4.6",
     "pg": "8.20.0",
-    "playwright-core": "^1.66.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "three": "^0.187.0",
     "three-bvh-csg": "^0.0.19",
-    "three-mesh-bvh": "^0.10.0",
-    "tsx": "^4.23.15",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
     "@types/pg": "8.18.0",
@@ -40,8 +36,14 @@
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.4.6",
+    "playwright-core": "^1.66.0",
     "postcss": "8.5.23",
     "tailwindcss": "4.1.17",
+    "tsx": "^4.23.15",
     "typescript": "5.9.3"
+  },
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=22"
   }
 }
