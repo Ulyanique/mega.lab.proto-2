@@ -169,6 +169,10 @@ export interface SyncResult {
 
 const g = globalThis as typeof globalThis & { __labSync?: Promise<SyncResult> };
 
+export function isSyncing(): boolean {
+  return Boolean(g.__labSync);
+}
+
 export function runSync(trigger: "manual" | "auto" | "startup" = "manual"): Promise<SyncResult> {
   if (g.__labSync) return g.__labSync;
   g.__labSync = doSync(trigger).finally(() => {
