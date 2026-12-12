@@ -6,6 +6,7 @@ import { FX_NAMES, FX_PRESETS } from "./fx";
 import { DEFAULT_TERRAIN } from "./terrain";
 import { booleanGeometry, estimateClosedMeshVolume } from "./mesh-boolean";
 import { MATH_NODES } from "./nodes/math";
+import { VECTOR_NODES } from "./nodes/vector";
 import { procmatToMaterial, type ProcmatDoc } from "./procmat";
 import { buildCatalogPart, PART_IDS } from "./upstream/parts-lab-4/adapter";
 import type { Quality } from "./upstream/parts-lab-4/engine/build";
@@ -82,6 +83,7 @@ const defaultMesh = (): MeshSpec => buildPart({ std: "ISO 4017", size: "M10", le
 // ---------- node registry ----------
 export const NODES: NodeDef[] = [
   ...MATH_NODES,
+  ...VECTOR_NODES,
   // ===== textures =====
   {
     type: "tex.noise",
