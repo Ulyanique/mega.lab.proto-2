@@ -17,7 +17,7 @@ test("arithmetic node covers core binary operations and rejects invalid numeric 
 
 test("unary math, comparison and range operations handle edge conditions", () => {
   assert.equal(run("math.unary", { operation: "fract" }, { value: -1.25 }), 0.75);
-  assert.equal(run("math.compare", { operation: "greater or equal" }, { a: 4, b: 4 }), 1);
+  assert.equal(run("math.compare", { operation: "greater or equal" }, { a: 4, b: 4 }), true);
   assert.equal(run("math.remap", {}, { value: 5, inMin: 0, inMax: 10, outMin: -1, outMax: 1 }), 0);
   assert.equal(run("math.clamp", {}, { value: 5, min: 0, max: 1 }), 1);
   assert.equal(run("math.lerp", {}, { a: 2, b: 8, t: 0.25 }), 3.5);

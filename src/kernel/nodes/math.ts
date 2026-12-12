@@ -2,6 +2,7 @@ import type { NodeDef, ParamDef, PortDef, Params } from "../types";
 
 const input = (id: string, label: string): PortDef => ({ id, label, type: "number" });
 const output: PortDef = { id: "out", label: "value", type: "number" };
+const booleanOutput: PortDef = { id: "out", label: "result", type: "boolean" };
 const enumeration = (id: string, label: string, options: string[], def: string): ParamDef => ({ id, label, kind: "enum", options, def });
 const number = (id: string, label: string, def: number): ParamDef => ({ id, label, kind: "float", min: -1_000_000, max: 1_000_000, step: 0.01, def });
 const value = (params: Params, key: string): number => Number(params[key]);
@@ -91,7 +92,7 @@ export const MATH_NODES: NodeDef[] = [
     cat: "Math",
     origin: "hub",
     inputs: [input("a", "A"), input("b", "B")],
-    outputs: [{ ...output, label: "0 or 1" }],
+    outputs: [booleanOutput],
     params: [enumeration("operation", "test", ["equal", "not equal", "less", "less or equal", "greater", "greater or equal"], "equal")],
     run: ({ p, in: inputs }) => {
       const a = Number(inputs.a ?? 0), b = Number(inputs.b ?? 0);
@@ -104,7 +105,7 @@ export const MATH_NODES: NodeDef[] = [
         : operation === "greater or equal" ? a >= b
         : false;
       if (!["equal", "not equal", "less", "less or equal", "greater", "greater or equal"].includes(operation)) throw new Error(`Compare does not support ${operation}`);
-      return { out: matched ? 1 : 0 };
+      return { out: matched };
     },
   },
   {

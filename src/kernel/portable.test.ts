@@ -60,6 +60,9 @@ const scene: SceneSpec = { objects: [object], fx: [{ spec: fx, position: [0, 1, 
 
 const fixtures: [PortType, unknown, string][] = [
   ["number", 12.5, "scalar/1"],
+  ["boolean", true, "boolean/1"],
+  ["string", "hello · world", "string/1"],
+  ["vector3", [1.25, -2, 3] as [number, number, number], "vector3/1"],
   ["color", "#aabbcc", "color/1"],
   ["tex", tex, "texture/1"],
   ["material", material, "material/1"],
@@ -77,7 +80,7 @@ test("every current graph port type serializes to JSON and round-trips", () => {
     assert.equal((portable as { contract: string }).contract, expectedContract, `${port} contract envelope`);
     const output = deserializeValue(port, portable);
     const anyOutput = output as unknown as Record<string, unknown>;
-    if (port === "number" || port === "color") assert.equal(output, input);
+    if (["number", "boolean", "string", "vector3", "color"].includes(port)) assert.deepEqual(output, input);
     if (port === "tex") assert.deepEqual(Array.from((output as Tex).data), Array.from(tex.data));
     if (port === "mesh") {
       const decoded = output as MeshSpec;

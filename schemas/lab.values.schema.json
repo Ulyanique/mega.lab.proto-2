@@ -35,6 +35,24 @@
       "properties": { "contract": { "const": "scalar/1" }, "data": { "$ref": "#/$defs/number" } },
       "additionalProperties": false
     },
+    "booleanValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "boolean/1" }, "data": { "type": "boolean" } },
+      "additionalProperties": false
+    },
+    "stringValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "string/1" }, "data": { "$ref": "#/$defs/string" } },
+      "additionalProperties": false
+    },
+    "vector3Value": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "vector3/1" }, "data": { "$ref": "#/$defs/tuple3" } },
+      "additionalProperties": false
+    },
     "colorValue": {
       "type": "object",
       "required": ["contract", "data"],
@@ -247,6 +265,9 @@
     "portableValue": {
       "oneOf": [
         { "$ref": "#/$defs/scalarValue" },
+        { "$ref": "#/$defs/booleanValue" },
+        { "$ref": "#/$defs/stringValue" },
+        { "$ref": "#/$defs/vector3Value" },
         { "$ref": "#/$defs/colorValue" },
         { "$ref": "#/$defs/textureValue" },
         { "$ref": "#/$defs/materialValue" },

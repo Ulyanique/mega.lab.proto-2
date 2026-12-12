@@ -7,6 +7,9 @@ when the producer's contract fits the consumer's.
 | id | value | notes |
 |----|-------|-------|
 | `scalar/1` | `number` | |
+| `boolean/1` | `boolean` | |
+| `string/1` | UTF-8 `string` | |
+| `vector3/1` | finite `[x, y, z]` tuple | |
 | `color/1` | `"#rrggbb"` | sRGB |
 | `texture/1` | `{ w, h, data: Float32Array RGBA }` | tileable, row 0 = v 0, colours sRGB-encoded; scalar and colour are auto-promoted to textures |
 | `material/1` | `{ albedo?, height?, roughnessTex?, color, roughness, metalness, normalStrength, emissive…, tiling }` | maps are `texture/1`; normal map is derived from height |
@@ -21,7 +24,7 @@ when the producer's contract fits the consumer's.
 
 `schemas/lab.values.schema.json` defines a tagged JSON envelope for every current port type. `src/kernel/portable.ts` implements `serializeValue` / `deserializeValue`, including nested values in `material/1`, `object/1`, `world/1` and `scene/1`. Texture pixels and mesh attributes are encoded as base64 little-endian binary blocks (`f32le` / `u32le`); Three.js `BufferGeometry` is reconstructed only at the runtime boundary. The current v1 codec embeds those blocks in JSON for portability; a content-addressed asset store can externalize the same blocks later without changing graph semantics.
 
-The codec validates the envelope and checks binary byte counts, attribute dimensions, triangle indices and finite scalar values. Round-trip tests cover all ten current graph port types. It is a value-transfer format, not a project/plugin installer or permission to execute code.
+The codec validates the envelope and checks binary byte counts, attribute dimensions, triangle indices and finite scalar values. Round-trip tests cover all thirteen current graph port types, including typed boolean, string and vector3 primitives. It is a value-transfer format, not a project/plugin installer or permission to execute code.
 
 ## Project documents
 

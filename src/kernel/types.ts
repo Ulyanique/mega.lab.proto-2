@@ -6,7 +6,8 @@ import type * as THREE from "three";
  * External repositories plug in by declaring which contracts they provide/consume
  * (see docs/CONTRACTS.md and `lab.contract.json`).
  */
-export type PortType = "number" | "color" | "tex" | "material" | "mesh" | "object" | "fx" | "terrain" | "world" | "scene";
+export type PortType = "number" | "boolean" | "string" | "vector3" | "color" | "tex" | "material" | "mesh" | "object" | "fx" | "terrain" | "world" | "scene";
+export type Vector3Value = [number, number, number];
 
 export interface Tex {
   w: number;
@@ -101,7 +102,7 @@ export interface WorldSpec {
   viewDistance: number;
 }
 
-export type Value = number | string | Tex | MaterialSpec | MeshSpec | ObjectSpec | FxSpec | TerrainSpec | WorldSpec | SceneSpec;
+export type Value = number | boolean | string | Vector3Value | Tex | MaterialSpec | MeshSpec | ObjectSpec | FxSpec | TerrainSpec | WorldSpec | SceneSpec;
 export type ParamValue = number | string | boolean;
 export type Params = Record<string, ParamValue>;
 
@@ -175,6 +176,9 @@ export interface Graph {
 
 export const PORT_COLOR: Record<PortType, string> = {
   number: "#8a8a92",
+  boolean: "#d38b54",
+  string: "#8fc0d8",
+  vector3: "#71a6da",
   color: "#d6a35c",
   tex: "#6fb4a4",
   material: "#b48ad6",
@@ -188,6 +192,9 @@ export const PORT_COLOR: Record<PortType, string> = {
 
 export const CONTRACT_OF: Record<PortType, string> = {
   number: "scalar/1",
+  boolean: "boolean/1",
+  string: "string/1",
+  vector3: "vector3/1",
   color: "color/1",
   tex: "texture/1",
   material: "material/1",
