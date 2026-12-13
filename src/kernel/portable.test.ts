@@ -63,6 +63,7 @@ const fixtures: [PortType, unknown, string][] = [
   ["boolean", true, "boolean/1"],
   ["string", "hello · world", "string/1"],
   ["vector3", [1.25, -2, 3] as [number, number, number], "vector3/1"],
+  ["numberList", [1, -2.5, 3], "number-list/1"],
   ["color", "#aabbcc", "color/1"],
   ["tex", tex, "texture/1"],
   ["material", material, "material/1"],
@@ -80,7 +81,7 @@ test("every current graph port type serializes to JSON and round-trips", () => {
     assert.equal((portable as { contract: string }).contract, expectedContract, `${port} contract envelope`);
     const output = deserializeValue(port, portable);
     const anyOutput = output as unknown as Record<string, unknown>;
-    if (["number", "boolean", "string", "vector3", "color"].includes(port)) assert.deepEqual(output, input);
+    if (["number", "boolean", "string", "vector3", "numberList", "color"].includes(port)) assert.deepEqual(output, input);
     if (port === "tex") assert.deepEqual(Array.from((output as Tex).data), Array.from(tex.data));
     if (port === "mesh") {
       const decoded = output as MeshSpec;
@@ -94,6 +95,12 @@ test("every current graph port type serializes to JSON and round-trips", () => {
     if (port === "world") assert.equal((output as WorldSpec).relicMinDistance, world.relicMinDistance);
     if (port === "scene") assert.equal((output as SceneSpec).objects.length, 1);
   }
+});
+
+test("number-list portable contract rejects oversized and non-finite collections", () => {
+  assert.throws(() => serializeValue("numberList", Array(2049).fill(1)), /at most 2048/);
+  assert.throws(() => serializeValue("numberList", [1, Number.POSITIVE_INFINITY]), /finite numbers/);
+  assert.deepEqual(deserializeValue("numberList", { contract: "number-list/1", data: [] }), []);
 });
 
 test("portable values are self-describing and reject malformed buffers or mismatched contracts", () => {

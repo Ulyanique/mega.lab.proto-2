@@ -293,6 +293,7 @@
         "boolean",
         "string",
         "vector3",
+        "numberList",
         "color",
         "tex",
         "material",
