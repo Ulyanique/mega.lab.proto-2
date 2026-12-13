@@ -9,6 +9,7 @@ import { MATH_NODES } from "./nodes/math";
 import { VECTOR_NODES } from "./nodes/vector";
 import { DATA_NODES } from "./nodes/data";
 import { COLOR_NODES } from "./nodes/color";
+import { CONVERSION_NODES } from "./nodes/conversion";
 import { procmatToMaterial, type ProcmatDoc } from "./procmat";
 import { buildCatalogPart, PART_IDS } from "./upstream/parts-lab-4/adapter";
 import type { Quality } from "./upstream/parts-lab-4/engine/build";
@@ -88,6 +89,7 @@ export const NODES: NodeDef[] = [
   ...VECTOR_NODES,
   ...DATA_NODES,
   ...COLOR_NODES,
+  ...CONVERSION_NODES,
   // ===== textures =====
   {
     type: "tex.noise",
