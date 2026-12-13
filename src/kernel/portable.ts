@@ -3,6 +3,7 @@ import Ajv2020 from "ajv/dist/2020";
 import schema from "../../schemas/lab.values.schema.json";
 import type { FxSpec, MaterialSpec, MeshSpec, ObjectSpec, PortType, SceneSpec, TerrainSpec, Tex, Value, WorldSpec, JsonValue } from "./types";
 import { validateJsonValue } from "./json-value";
+import { validateStringList } from "./string-list";
 
 export type BinaryFormat = "f32le" | "u32le";
 export interface BinaryBlock {
@@ -38,6 +39,7 @@ export type PortableValue =
   | PortableEnvelope<"string/1", string>
   | PortableEnvelope<"vector3/1", [number, number, number]>
   | PortableEnvelope<"number-list/1", number[]>
+  | PortableEnvelope<"string-list/1", string[]>
   | PortableEnvelope<"json/1", JsonValue>
   | PortableEnvelope<"color/1", string>
   | PortableEnvelope<"texture/1", PortableTexture>
@@ -57,6 +59,7 @@ const EXPECTED_CONTRACT: Record<PortType, PortableValue["contract"]> = {
   string: "string/1",
   vector3: "vector3/1",
   numberList: "number-list/1",
+  stringList: "string-list/1",
   json: "json/1",
   color: "color/1",
   tex: "texture/1",
@@ -271,6 +274,9 @@ export function serializeValue(type: PortType, value: Value): PortableValue {
       portable = { contract: "number-list/1", data: (value as number[]).slice() };
       break;
     }
+    case "stringList":
+      portable = { contract: "string-list/1", data: validateStringList(value) };
+      break;
     case "color":
       if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value)) throw new Error("color/1 requires a hex color");
       portable = { contract: "color/1", data: value };
@@ -357,8 +363,9 @@ export function deserializeValue(type: PortType, raw: unknown): Value {
     case "string":
     case "vector3":
     case "numberList":
+    case "stringList":
     case "color":
-      return value.data as number | boolean | string | [number, number, number] | number[];
+      return value.data as number | boolean | string | [number, number, number] | number[] | string[];
     case "json":
       return validateJsonValue(value.data);
     case "tex":
