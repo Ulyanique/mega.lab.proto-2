@@ -294,6 +294,7 @@
         "string",
         "vector3",
         "numberList",
+        "json",
         "color",
         "tex",
         "material",

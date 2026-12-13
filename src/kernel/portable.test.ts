@@ -64,6 +64,7 @@ const fixtures: [PortType, unknown, string][] = [
   ["string", "hello · world", "string/1"],
   ["vector3", [1.25, -2, 3] as [number, number, number], "vector3/1"],
   ["numberList", [1, -2.5, 3], "number-list/1"],
+  ["json", { hello: "world", nested: [true, null, 4] }, "json/1"],
   ["color", "#aabbcc", "color/1"],
   ["tex", tex, "texture/1"],
   ["material", material, "material/1"],
@@ -81,7 +82,7 @@ test("every current graph port type serializes to JSON and round-trips", () => {
     assert.equal((portable as { contract: string }).contract, expectedContract, `${port} contract envelope`);
     const output = deserializeValue(port, portable);
     const anyOutput = output as unknown as Record<string, unknown>;
-    if (["number", "boolean", "string", "vector3", "numberList", "color"].includes(port)) assert.deepEqual(output, input);
+    if (["number", "boolean", "string", "vector3", "numberList", "json", "color"].includes(port)) assert.deepEqual(output, input);
     if (port === "tex") assert.deepEqual(Array.from((output as Tex).data), Array.from(tex.data));
     if (port === "mesh") {
       const decoded = output as MeshSpec;
@@ -95,6 +96,19 @@ test("every current graph port type serializes to JSON and round-trips", () => {
     if (port === "world") assert.equal((output as WorldSpec).relicMinDistance, world.relicMinDistance);
     if (port === "scene") assert.equal((output as SceneSpec).objects.length, 1);
   }
+});
+
+test("json portable contract rejects unsafe, cyclic, deep and oversized values", () => {
+  const cycle: Record<string, unknown> = {};
+  cycle.self = cycle;
+  assert.throws(() => serializeValue("json", cycle as Value), /cyclic references/);
+  assert.throws(() => serializeValue("json", { constructor: "unsafe" } as Value), /unsafe key/);
+  const accessor = Object.defineProperty({}, "value", { enumerable: true, get: () => "not data" });
+  assert.throws(() => serializeValue("json", accessor as Value), /accessor properties/);
+  let nested: unknown = null;
+  for (let depth = 0; depth < 34; depth++) nested = [nested];
+  assert.throws(() => serializeValue("json", nested as Value), /maximum depth/);
+  assert.throws(() => serializeValue("json", "x".repeat(256 * 1024) as Value), /exceeds 262144 bytes/);
 });
 
 test("number-list portable contract rejects oversized and non-finite collections", () => {

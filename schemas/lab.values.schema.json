@@ -62,6 +62,22 @@
       },
       "additionalProperties": false
     },
+    "jsonData": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "boolean" },
+        { "$ref": "#/$defs/number" },
+        { "$ref": "#/$defs/string" },
+        { "type": "array", "maxItems": 2048, "items": { "$ref": "#/$defs/jsonData" } },
+        { "type": "object", "maxProperties": 2048, "propertyNames": { "type": "string" }, "additionalProperties": { "$ref": "#/$defs/jsonData" } }
+      ]
+    },
+    "jsonValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": { "contract": { "const": "json/1" }, "data": { "$ref": "#/$defs/jsonData" } },
+      "additionalProperties": false
+    },
     "colorValue": {
       "type": "object",
       "required": ["contract", "data"],
@@ -278,6 +294,7 @@
         { "$ref": "#/$defs/stringValue" },
         { "$ref": "#/$defs/vector3Value" },
         { "$ref": "#/$defs/numberListValue" },
+        { "$ref": "#/$defs/jsonValue" },
         { "$ref": "#/$defs/colorValue" },
         { "$ref": "#/$defs/textureValue" },
         { "$ref": "#/$defs/materialValue" },
