@@ -135,6 +135,25 @@ export const TABLE_NODES: NodeDef[] = [
     },
   },
   {
+    type: "table.filterRange",
+    title: "Filter Table Numeric Range",
+    cat: "Table",
+    origin: "hub",
+    inputs: [tableIn("table", "table"), textIn("name", "column name"), numberIn("min", "minimum"), numberIn("max", "maximum")],
+    outputs: [tableOut],
+    params: [],
+    run: ({ in: inputs }) => {
+      const table = validateTable(inputs.table ?? { columns: [], rowCount: 0 });
+      const column = findColumn(table, readText(inputs.name));
+      if (column.type !== "number") throw new Error("Filter Table Numeric Range requires a number column");
+      const min = Number(inputs.min ?? Number.NEGATIVE_INFINITY), max = Number(inputs.max ?? Number.POSITIVE_INFINITY);
+      if ((inputs.min !== undefined && !Number.isFinite(min)) || (inputs.max !== undefined && !Number.isFinite(max)) || min > max) throw new Error("Filter Table Numeric Range bounds are invalid");
+      const numericValues = column.values as number[];
+      const indexes = numericValues.flatMap((value, index) => value >= min && value <= max ? [index] : []);
+      return { out: validateTable({ rowCount: indexes.length, columns: table.columns.map((item) => ({ ...item, values: indexes.map((index) => item.values[index]) })) }) };
+    },
+  },
+  {
     type: "table.sort",
     title: "Sort Table Rows",
     cat: "Table",

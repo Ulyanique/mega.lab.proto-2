@@ -51,6 +51,12 @@ test("table nodes select, inspect, slice, count and sort rows", () => {
     columns: [{ name: "score", type: "number", values: [5] }, { name: "label", type: "string", values: ["five"] }],
   });
   assert.throws(() => run("table.filterEquals", { table, name: "score", value: "8" }), /value must be number/);
+  assert.deepEqual(run("table.filterRange", { table, name: "score", min: 3, max: 8 }), {
+    rowCount: 2,
+    columns: [{ name: "score", type: "number", values: [8, 5] }, { name: "label", type: "string", values: ["eight", "five"] }],
+  });
+  assert.throws(() => run("table.filterRange", { table, name: "label", min: 1, max: 2 }), /requires a number column/);
+  assert.throws(() => run("table.filterRange", { table, name: "score", min: 9, max: 2 }), /bounds are invalid/);
   assert.deepEqual(run("table.sort", { table, name: "score" }), {
     rowCount: 3,
     columns: [{ name: "score", type: "number", values: [2, 5, 8] }, { name: "label", type: "string", values: ["two", "five", "eight"] }],
