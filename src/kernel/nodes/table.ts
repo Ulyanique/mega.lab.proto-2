@@ -118,6 +118,23 @@ export const TABLE_NODES: NodeDef[] = [
     },
   },
   {
+    type: "table.filterEquals",
+    title: "Filter Table Rows",
+    cat: "Table",
+    origin: "hub",
+    inputs: [tableIn("table", "table"), textIn("name", "column name"), { id: "value", label: "equals", type: "json" }],
+    outputs: [tableOut],
+    params: [],
+    run: ({ in: inputs }) => {
+      const table = validateTable(inputs.table ?? { columns: [], rowCount: 0 });
+      const column = findColumn(table, readText(inputs.name));
+      const target = inputs.value;
+      if (typeof target !== column.type) throw new Error(`Filter Table Rows value must be ${column.type}`);
+      const indexes = column.values.flatMap((value, index) => value === target ? [index] : []);
+      return { out: validateTable({ rowCount: indexes.length, columns: table.columns.map((item) => ({ ...item, values: indexes.map((index) => item.values[index]) })) }) };
+    },
+  },
+  {
     type: "table.sort",
     title: "Sort Table Rows",
     cat: "Table",
