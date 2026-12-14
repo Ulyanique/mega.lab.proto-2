@@ -13,6 +13,7 @@ when the producer's contract fits the consumer's.
 | `number-list/1` | array of up to 2048 finite numbers | bounded for predictable portable payloads |
 | `string-list/1` | array of up to 2048 strings | bounded by 256 KiB UTF-8 text |
 | `json/1` | JSON primitives, arrays and records | max depth 32, 2048 entries, 256 KiB; rejects cycles, prototypes and unsafe keys |
+| `table/1` | rectangular typed columns (`string`, `number`, `boolean`) | max 128 columns, 10,000 rows and 1 MiB of cells |
 | `color/1` | `"#rrggbb"` | sRGB |
 | `texture/1` | `{ w, h, data: Float32Array RGBA }` | tileable, row 0 = v 0, colours sRGB-encoded; scalar and colour are auto-promoted to textures |
 | `material/1` | `{ albedo?, height?, roughnessTex?, color, roughness, metalness, normalStrength, emissive…, tiling }` | maps are `texture/1`; normal map is derived from height |
@@ -27,7 +28,7 @@ when the producer's contract fits the consumer's.
 
 `schemas/lab.values.schema.json` defines a tagged JSON envelope for every current port type. `src/kernel/portable.ts` implements `serializeValue` / `deserializeValue`, including nested values in `material/1`, `object/1`, `world/1` and `scene/1`. Texture pixels and mesh attributes are encoded as base64 little-endian binary blocks (`f32le` / `u32le`); Three.js `BufferGeometry` is reconstructed only at the runtime boundary. The current v1 codec embeds those blocks in JSON for portability; a content-addressed asset store can externalize the same blocks later without changing graph semantics.
 
-The codec validates the envelope and checks binary byte counts, attribute dimensions, triangle indices and finite scalar values. Round-trip tests cover all seventeen current graph port types, including typed boolean, string, vector3, bounded numeric/string lists and bounded JSON values. It is a value-transfer format, not a project/plugin installer or permission to execute code.
+The codec validates the envelope and checks binary byte counts, attribute dimensions, triangle indices and finite scalar values. Round-trip tests cover all eighteen current graph port types, including typed boolean, string, vector3, bounded numeric/string lists, JSON values and typed tables. It is a value-transfer format, not a project/plugin installer or permission to execute code.
 
 ## Project documents
 

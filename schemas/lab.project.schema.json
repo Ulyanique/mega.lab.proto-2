@@ -296,6 +296,7 @@
         "numberList",
         "stringList",
         "json",
+        "table",
         "color",
         "tex",
         "material",

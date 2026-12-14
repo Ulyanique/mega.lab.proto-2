@@ -9,6 +9,7 @@ export const CONTRACT_DOCS: Record<PortType, string> = {
   numberList: "bounded list of finite numbers (max 2048)",
   stringList: "bounded list of strings (max 2048 items and 256 KiB UTF-8)",
   json: "bounded JSON values, no functions or non-finite numbers",
+  table: "bounded rectangular typed columns with scalar cells",
   color: "#rrggbb sRGB",
   tex: "RGBA f32, w×h, tileable, row0 = v0",
   material: "albedo · height · rough maps or flat PBR constants",

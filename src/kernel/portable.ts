@@ -4,6 +4,7 @@ import schema from "../../schemas/lab.values.schema.json";
 import type { FxSpec, MaterialSpec, MeshSpec, ObjectSpec, PortType, SceneSpec, TerrainSpec, Tex, Value, WorldSpec, JsonValue } from "./types";
 import { validateJsonValue } from "./json-value";
 import { validateStringList } from "./string-list";
+import { validateTable, type TableSpec } from "./table";
 
 export type BinaryFormat = "f32le" | "u32le";
 export interface BinaryBlock {
@@ -41,6 +42,7 @@ export type PortableValue =
   | PortableEnvelope<"number-list/1", number[]>
   | PortableEnvelope<"string-list/1", string[]>
   | PortableEnvelope<"json/1", JsonValue>
+  | PortableEnvelope<"table/1", TableSpec>
   | PortableEnvelope<"color/1", string>
   | PortableEnvelope<"texture/1", PortableTexture>
   | PortableEnvelope<"material/1", PortableMaterial>
@@ -61,6 +63,7 @@ const EXPECTED_CONTRACT: Record<PortType, PortableValue["contract"]> = {
   numberList: "number-list/1",
   stringList: "string-list/1",
   json: "json/1",
+  table: "table/1",
   color: "color/1",
   tex: "texture/1",
   material: "material/1",
@@ -269,6 +272,9 @@ export function serializeValue(type: PortType, value: Value): PortableValue {
     case "json":
       portable = { contract: "json/1", data: validateJsonValue(value) };
       break;
+    case "table":
+      portable = { contract: "table/1", data: validateTable(value) };
+      break;
     case "numberList": {
       if (!Array.isArray(value) || value.length > 2048 || !value.every((item) => typeof item === "number" && Number.isFinite(item))) throw new Error("number-list/1 requires at most 2048 finite numbers");
       portable = { contract: "number-list/1", data: (value as number[]).slice() };
@@ -368,6 +374,8 @@ export function deserializeValue(type: PortType, raw: unknown): Value {
       return value.data as number | boolean | string | [number, number, number] | number[] | string[];
     case "json":
       return validateJsonValue(value.data);
+    case "table":
+      return validateTable(value.data);
     case "tex":
       return decodeTexture(value as Extract<PortableValue, { contract: "texture/1" }>);
     case "material":

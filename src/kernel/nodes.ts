@@ -13,6 +13,7 @@ import { CONVERSION_NODES } from "./nodes/conversion";
 import { LIST_NODES } from "./nodes/list";
 import { JSON_NODES } from "./nodes/json";
 import { STRING_LIST_NODES } from "./nodes/string-list";
+import { TABLE_NODES } from "./nodes/table";
 import { procmatToMaterial, type ProcmatDoc } from "./procmat";
 import { buildCatalogPart, PART_IDS } from "./upstream/parts-lab-4/adapter";
 import type { Quality } from "./upstream/parts-lab-4/engine/build";
@@ -96,6 +97,7 @@ export const NODES: NodeDef[] = [
   ...LIST_NODES,
   ...JSON_NODES,
   ...STRING_LIST_NODES,
+  ...TABLE_NODES,
   // ===== textures =====
   {
     type: "tex.noise",

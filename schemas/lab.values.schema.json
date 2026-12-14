@@ -71,6 +71,47 @@
       },
       "additionalProperties": false
     },
+    "tableValue": {
+      "type": "object",
+      "required": ["contract", "data"],
+      "properties": {
+        "contract": { "const": "table/1" },
+        "data": {
+          "type": "object",
+          "required": ["columns", "rowCount"],
+          "properties": {
+            "rowCount": { "type": "integer", "minimum": 0, "maximum": 10000 },
+            "columns": {
+              "type": "array", "maxItems": 128,
+              "items": {
+                "oneOf": [
+                  { "$ref": "#/$defs/tableStringColumn" },
+                  { "$ref": "#/$defs/tableNumberColumn" },
+                  { "$ref": "#/$defs/tableBooleanColumn" }
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "tableStringColumn": {
+      "type": "object", "required": ["name", "type", "values"],
+      "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 128 }, "type": { "const": "string" }, "values": { "type": "array", "maxItems": 10000, "items": { "type": "string" } } },
+      "additionalProperties": false
+    },
+    "tableNumberColumn": {
+      "type": "object", "required": ["name", "type", "values"],
+      "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 128 }, "type": { "const": "number" }, "values": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/number" } } },
+      "additionalProperties": false
+    },
+    "tableBooleanColumn": {
+      "type": "object", "required": ["name", "type", "values"],
+      "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 128 }, "type": { "const": "boolean" }, "values": { "type": "array", "maxItems": 10000, "items": { "type": "boolean" } } },
+      "additionalProperties": false
+    },
     "jsonData": {
       "oneOf": [
         { "type": "null" },
@@ -305,6 +346,7 @@
         { "$ref": "#/$defs/numberListValue" },
         { "$ref": "#/$defs/stringListValue" },
         { "$ref": "#/$defs/jsonValue" },
+        { "$ref": "#/$defs/tableValue" },
         { "$ref": "#/$defs/colorValue" },
         { "$ref": "#/$defs/textureValue" },
         { "$ref": "#/$defs/materialValue" },
