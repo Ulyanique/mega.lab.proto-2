@@ -61,6 +61,16 @@ export const TABLE_NODES: NodeDef[] = [
     run: ({ in: inputs }) => ({ out: validateTable(inputs.table ?? { columns: [], rowCount: 0 }).columns.length }),
   },
   {
+    type: "table.columnNames",
+    title: "Table Column Names",
+    cat: "Table",
+    origin: "hub",
+    inputs: [tableIn("table", "table")],
+    outputs: [{ id: "out", label: "names", type: "stringList" }],
+    params: [],
+    run: ({ in: inputs }) => ({ out: validateStringList(validateTable(inputs.table ?? { columns: [], rowCount: 0 }).columns.map(({ name }) => name)) }),
+  },
+  {
     type: "table.row",
     title: "Table Row",
     cat: "Table",

@@ -36,6 +36,7 @@ test("table nodes select, inspect, slice, count and sort rows", () => {
   } as Value;
   assert.equal(run("table.rowCount", { table }), 3);
   assert.equal(run("table.columnCount", { table }), 2);
+  assert.deepEqual(run("table.columnNames", { table }), ["score", "label"]);
   assert.deepEqual(run("table.row", { table, index: 1 }), { score: 2, label: "two" });
   assert.deepEqual(run("table.column", { table, name: "label" }), ["eight", "two", "five"]);
   assert.deepEqual(run("table.selectColumns", { table, names: ["label"] }), {
