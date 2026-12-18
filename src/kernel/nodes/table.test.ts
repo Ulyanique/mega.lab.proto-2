@@ -39,6 +39,17 @@ test("table nodes select, inspect, slice, count and sort rows", () => {
   assert.deepEqual(run("table.columnNames", { table }), ["score", "label"]);
   assert.deepEqual(run("table.row", { table, index: 1 }), { score: 2, label: "two" });
   assert.deepEqual(run("table.column", { table, name: "label" }), ["eight", "two", "five"]);
+  assert.deepEqual(run("table.appendRows", {
+    a: table,
+    b: { rowCount: 1, columns: [{ name: "score", type: "number", values: [3] }, { name: "label", type: "string", values: ["three"] }] },
+  }), {
+    rowCount: 4,
+    columns: [{ name: "score", type: "number", values: [8, 2, 5, 3] }, { name: "label", type: "string", values: ["eight", "two", "five", "three"] }],
+  });
+  assert.throws(() => run("table.appendRows", {
+    a: table,
+    b: { rowCount: 1, columns: [{ name: "label", type: "string", values: ["three"] }, { name: "score", type: "number", values: [3] }] },
+  }), /matching column names/);
   assert.deepEqual(run("table.selectColumns", { table, names: ["label"] }), {
     rowCount: 3,
     columns: [{ name: "label", type: "string", values: ["eight", "two", "five"] }],

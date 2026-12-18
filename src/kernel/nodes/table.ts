@@ -97,6 +97,26 @@ export const TABLE_NODES: NodeDef[] = [
     run: ({ in: inputs }) => ({ out: validateJsonValue(findColumn(validateTable(inputs.table ?? { columns: [], rowCount: 0 }), readText(inputs.name)).values) }),
   },
   {
+    type: "table.appendRows",
+    title: "Append Table Rows",
+    cat: "Table",
+    origin: "hub",
+    inputs: [tableIn("a", "table A"), tableIn("b", "table B")],
+    outputs: [tableOut],
+    params: [],
+    run: ({ in: inputs }) => {
+      const a = validateTable(inputs.a ?? { columns: [], rowCount: 0 });
+      const b = validateTable(inputs.b ?? { columns: [], rowCount: 0 });
+      if (a.columns.length !== b.columns.length || a.columns.some((column, index) => column.name !== b.columns[index]?.name || column.type !== b.columns[index]?.type)) {
+        throw new Error("Append Table Rows requires matching column names, order, and types");
+      }
+      return { out: validateTable({
+        rowCount: a.rowCount + b.rowCount,
+        columns: a.columns.map((column, index) => ({ ...column, values: [...column.values, ...b.columns[index].values] })),
+      }) };
+    },
+  },
+  {
     type: "table.selectColumns",
     title: "Select Table Columns",
     cat: "Table",
