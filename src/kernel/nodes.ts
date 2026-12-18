@@ -4,6 +4,16 @@ import { presetMaterial, MATERIAL_PRESETS } from "./presets";
 import { BEARINGS, SIZES, STANDARDS, buildPart } from "./parts";
 import { FX_NAMES, FX_PRESETS } from "./fx";
 import { DEFAULT_TERRAIN } from "./terrain";
+import { booleanGeometry, estimateClosedMeshVolume } from "./mesh-boolean";
+import { MATH_NODES } from "./nodes/math";
+import { VECTOR_NODES } from "./nodes/vector";
+import { DATA_NODES } from "./nodes/data";
+import { COLOR_NODES } from "./nodes/color";
+import { CONVERSION_NODES } from "./nodes/conversion";
+import { LIST_NODES } from "./nodes/list";
+import { JSON_NODES } from "./nodes/json";
+import { STRING_LIST_NODES } from "./nodes/string-list";
+import { TABLE_NODES } from "./nodes/table";
 import { procmatToMaterial, type ProcmatDoc } from "./procmat";
 import { buildCatalogPart, PART_IDS } from "./upstream/parts-lab-4/adapter";
 import type { Quality } from "./upstream/parts-lab-4/engine/build";
@@ -79,6 +89,15 @@ const defaultMesh = (): MeshSpec => buildPart({ std: "ISO 4017", size: "M10", le
 
 // ---------- node registry ----------
 export const NODES: NodeDef[] = [
+  ...MATH_NODES,
+  ...VECTOR_NODES,
+  ...DATA_NODES,
+  ...COLOR_NODES,
+  ...CONVERSION_NODES,
+  ...LIST_NODES,
+  ...JSON_NODES,
+  ...STRING_LIST_NODES,
+  ...TABLE_NODES,
   // ===== textures =====
   {
     type: "tex.noise",
@@ -470,6 +489,42 @@ export const NODES: NodeDef[] = [
       F("width", "width mm", 12, 2, 60, 1, { showIf: (p) => p.std === "ISO 53" }),
     ],
     run: ({ p }) => ({ out: buildPart(p) }),
+  },
+  {
+    type: "mesh.boolean",
+    title: "Boolean",
+    cat: "Mesh",
+    origin: "hub",
+    inputs: [port("a", "A", "mesh"), port("b", "B", "mesh")],
+    outputs: [port("out", "mesh", "mesh")],
+    params: [E("operation", "operation", ["union", "subtract", "intersect"], "union")],
+    run: ({ p, in: inp }) => {
+      if (!isMesh(inp.a) || !isMesh(inp.b)) throw new Error("boolean requires two mesh inputs");
+      const geometry = booleanGeometry(inp.a.geometry, inp.b.geometry, s(p, "operation") as "union" | "subtract" | "intersect");
+      const bounds = geometry.boundingBox;
+      if (!bounds || geometry.attributes.position.count === 0) {
+        geometry.dispose();
+        throw new Error("boolean produced an empty mesh");
+      }
+      const size = [bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z] as [number, number, number];
+      const volume = estimateClosedMeshVolume(geometry);
+      const volumeA = estimateClosedMeshVolume(inp.a.geometry);
+      const volumeB = estimateClosedMeshVolume(inp.b.geometry);
+      const densityA = volumeA > 0 ? inp.a.massG / volumeA : 0;
+      const densityB = volumeB > 0 ? inp.b.massG / volumeB : densityA;
+      const density = s(p, "operation") === "union" && volumeA + volumeB > 0
+        ? (inp.a.massG + inp.b.massG) / (volumeA + volumeB)
+        : densityA;
+      return {
+        out: {
+          designation: `${inp.a.designation} ${s(p, "operation")} ${inp.b.designation}`,
+          family: "boolean",
+          geometry,
+          size,
+          massG: volume * (density || densityB),
+        } satisfies MeshSpec,
+      };
+    },
   },
   {
     type: "part.catalog",

@@ -6,9 +6,12 @@ import seed from "@/data/seed-sources.json";
 import { analyze, scoreSource } from "@/lib/classify";
 import { parseContractManifest } from "@/lib/contractManifest";
 import { bundledOverview } from "@/lib/bundledOverview";
+import { parseGitHubRateLimit } from "@/lib/github-rate";
+import { contractContentHash, diffContract } from "@/lib/contract-diff";
 
 export const OWNER = process.env.LAB_GITHUB_OWNER || "Ulyanique";
 const MAX_SCANS_PER_RUN = 40;
+let githubRate = { remaining: null as number | null, resetAt: null as Date | null };
 
 interface RepoInfo {
   name: string;
@@ -37,6 +40,11 @@ async function fetchRepoList(): Promise<RepoInfo[]> {
       signal: AbortSignal.timeout(15000),
       cache: "no-store",
     });
+    const rate = parseGitHubRateLimit(res.headers);
+    githubRate = {
+      remaining: rate.remaining ?? githubRate.remaining,
+      resetAt: rate.resetAt ?? githubRate.resetAt,
+    };
     if (!res.ok) {
       if (res.status === 403 || res.status === 429) {
         const reset = Number(res.headers.get("x-ratelimit-reset") ?? 0);
@@ -65,15 +73,16 @@ async function fetchRepoList(): Promise<RepoInfo[]> {
   return out;
 }
 
-async function raw(repo: string, branch: string, path: string): Promise<string | null> {
+async function raw(repo: string, branch: string, path: string): Promise<{ text: string | null; complete: boolean }> {
   try {
     const res = await fetch(`https://raw.githubusercontent.com/${OWNER}/${repo}/${branch}/${path}`, {
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
     });
-    return res.ok ? await res.text() : null;
+    if (res.status === 404) return { text: null, complete: true };
+    return res.ok ? { text: await res.text(), complete: true } : { text: null, complete: false };
   } catch {
-    return null;
+    return { text: null, complete: false };
   }
 }
 
@@ -167,26 +176,69 @@ export interface SyncResult {
   skipped?: boolean;
 }
 
-const g = globalThis as typeof globalThis & { __labSync?: Promise<SyncResult> };
-
-export function runSync(trigger: "manual" | "auto" | "startup" = "manual"): Promise<SyncResult> {
-  if (g.__labSync) return g.__labSync;
-  g.__labSync = doSync(trigger).finally(() => {
-    g.__labSync = undefined;
-  });
-  return g.__labSync;
+type SyncTrigger = "manual" | "auto" | "startup" | "webhook";
+interface SyncTask {
+  runId: Promise<number | null>;
+  result: Promise<SyncResult>;
 }
 
-async function doSync(trigger: string): Promise<SyncResult> {
-  await ensureSchema();
-  await seedIfEmpty();
+const g = globalThis as typeof globalThis & { __labSync?: SyncTask };
 
-  const [last] = await db.select().from(syncRuns).orderBy(desc(syncRuns.id)).limit(1);
+export function isSyncing(): boolean {
+  return Boolean(g.__labSync);
+}
+
+export function startSync(trigger: SyncTrigger = "manual"): SyncTask {
+  if (g.__labSync) return g.__labSync;
+  let setRunId!: (id: number | null) => void;
+  const runId = new Promise<number | null>((resolve) => { setRunId = resolve; });
+  const task: SyncTask = {
+    runId,
+    result: doSync(trigger, setRunId).finally(() => {
+      if (g.__labSync === task) g.__labSync = undefined;
+    }),
+  };
+  g.__labSync = task;
+  return task;
+}
+
+export function runSync(trigger: SyncTrigger = "manual"): Promise<SyncResult> {
+  return startSync(trigger).result;
+}
+
+async function doSync(trigger: string, setRunId: (id: number | null) => void): Promise<SyncResult> {
+  try {
+    await ensureSchema();
+    await seedIfEmpty();
+  } catch (error) {
+    setRunId(null);
+    throw error;
+  }
+
+  let last: typeof syncRuns.$inferSelect | undefined;
+  try {
+    [last] = await db.select().from(syncRuns).orderBy(desc(syncRuns.id)).limit(1);
+  } catch (error) {
+    setRunId(null);
+    throw error;
+  }
   if (trigger === "manual" && last?.finishedAt && last.status === "ok" && Date.now() - last.finishedAt.getTime() < 15_000) {
+    setRunId(last.id);
     return { ok: true, total: last.total, changed: last.changed, scanned: last.scanned, skipped: true };
   }
 
-  const [run] = await db.insert(syncRuns).values({ trigger }).returning({ id: syncRuns.id });
+  let run: { id: number } | undefined;
+  try {
+    [run] = await db.insert(syncRuns).values({ trigger }).returning({ id: syncRuns.id });
+  } catch (error) {
+    setRunId(null);
+    throw error;
+  }
+  if (!run) {
+    setRunId(null);
+    throw new Error("sync run could not be created");
+  }
+  setRunId(run.id);
   let result: SyncResult = { ok: false, total: 0, changed: 0, scanned: 0 };
   try {
     const list = await fetchRepoList();
@@ -207,6 +259,9 @@ async function doSync(trigger: string): Promise<SyncResult> {
       let readme = prev?.readme ?? "";
       let contractStatus = prev?.contractStatus ?? "none";
       let manifest: Record<string, unknown> | null = (prev?.contract as Record<string, unknown> | null) ?? null;
+      let contentHash = prev?.contentHash ?? null;
+      let lastDiff = prev?.lastDiff ?? null;
+      let contractDiff: ReturnType<typeof diffContract> = null;
       let packageJson: Record<string, unknown> | null = null;
       let cargo: string | null = null;
       const scanned = toScan.has(r.name);
@@ -218,12 +273,20 @@ async function doSync(trigger: string): Promise<SyncResult> {
           raw(r.name, r.defaultBranch, "Cargo.toml"),
           raw(r.name, r.defaultBranch, "README.md"),
         ]);
-        const parsed = parseContractManifest(json(c));
-        contractStatus = parsed.status;
-        manifest = parsed.manifest as unknown as Record<string, unknown> | null;
-        packageJson = json(p);
-        cargo = cg;
-        readme = (rd ?? "").replace(/\s+/g, " ").slice(0, 1200);
+        if (c.complete) {
+          const parsed = parseContractManifest(json(c.text));
+          contractStatus = parsed.status;
+          manifest = parsed.manifest as unknown as Record<string, unknown> | null;
+          const nextHash = contractContentHash({ status: contractStatus, manifest });
+          if (prev?.contentHash && nextHash !== prev.contentHash) {
+            contractDiff = diffContract(prev.contract, manifest);
+            if (contractDiff) lastDiff = contractDiff;
+          }
+          contentHash = nextHash;
+        }
+        packageJson = json(p.text);
+        cargo = cg.text;
+        if (rd.complete) readme = (rd.text ?? "").replace(/\s+/g, " ").slice(0, 1200);
       }
 
       const a = analyze({ name: r.name, description: r.description, language: r.language, readme, packageJson, cargo });
@@ -251,6 +314,8 @@ async function doSync(trigger: string): Promise<SyncResult> {
         capabilities: a.capabilities,
         contract: manifest,
         contractStatus,
+        contentHash,
+        lastDiff,
         homepage: r.homepage,
         htmlUrl: r.htmlUrl,
         defaultBranch: r.defaultBranch,
@@ -283,17 +348,30 @@ async function doSync(trigger: string): Promise<SyncResult> {
       } else if (prev.contractStatus !== contractStatus) {
         await db.insert(sourceEvents).values({ source: r.name, type: "contract", summary: `contract ${prev.contractStatus}→${contractStatus}` });
       }
+      if (prev?.contentHash && contentHash !== prev.contentHash && contractDiff) {
+        await db.insert(sourceEvents).values({
+          source: r.name,
+          type: "contract-content",
+          summary: `contract content · +${contractDiff.added} −${contractDiff.removed} ~${contractDiff.changed} capabilities · total ${contractDiff.total}`,
+        });
+      }
     });
 
     result = { ok: true, total: list.length, changed: changedCount, scanned: toScan.size };
     await db
       .update(syncRuns)
-      .set({ finishedAt: new Date(), status: "ok", total: result.total, changed: result.changed, scanned: result.scanned })
+      .set({
+        finishedAt: new Date(), status: "ok", total: result.total, changed: result.changed, scanned: result.scanned,
+        rateRemaining: githubRate.remaining, rateResetAt: githubRate.resetAt,
+      })
       .where(eq(syncRuns.id, run.id));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     result = { ok: false, total: 0, changed: 0, scanned: 0, error: msg };
-    await db.update(syncRuns).set({ finishedAt: new Date(), status: "error", error: msg.slice(0, 400) }).where(eq(syncRuns.id, run.id));
+    await db.update(syncRuns).set({
+      finishedAt: new Date(), status: "error", error: msg.slice(0, 400),
+      rateRemaining: githubRate.remaining, rateResetAt: githubRate.resetAt,
+    }).where(eq(syncRuns.id, run.id));
   }
   return result;
 }

@@ -1,25 +1,32 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { createClient } from "@libsql/client";
+import { drizzle } from "drizzle-orm/libsql";
 
 const databaseUrl = process.env.DATABASE_URL;
 
-/** The UI can run in local/offline mode without a database; DB-backed APIs report a clear error. */
+/** Database-backed APIs stay optional so CI and offline installs can use the bundled snapshot. */
 export function assertDatabaseConfigured(): void {
   if (!databaseUrl) throw new Error("DATABASE_URL is not configured; database-backed features are unavailable");
 }
 
-const globalForDb = globalThis as typeof globalThis & {
-  __arenaNextJsPostgresqlPool?: Pool;
-};
-
-export const pool =
-  globalForDb.__arenaNextJsPostgresqlPool ??
-  new Pool({
-    connectionString: databaseUrl,
-  });
-
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaNextJsPostgresqlPool = pool;
+function prepareLocalDatabaseDirectory(url: string | undefined): void {
+  if (!url?.startsWith("file:")) return;
+  const filename = url.slice("file:".length).split("?")[0];
+  if (filename && filename !== ":memory:") mkdirSync(dirname(resolve(filename)), { recursive: true });
 }
 
-export const db = drizzle(pool);
+prepareLocalDatabaseDirectory(databaseUrl);
+
+const globalForDb = globalThis as typeof globalThis & {
+  __labsHubSqliteClient?: ReturnType<typeof createClient>;
+};
+
+export const client = globalForDb.__labsHubSqliteClient ?? (databaseUrl ? createClient({
+  url: databaseUrl,
+  authToken: process.env.DATABASE_AUTH_TOKEN,
+}) : null);
+
+if (client && process.env.NODE_ENV !== "production") globalForDb.__labsHubSqliteClient = client;
+
+export const db = drizzle(client ?? createClient({ url: "file::memory:" }));

@@ -18,11 +18,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
+      - run: npm run check
+      - run: npm run contracts:check
       - run: npm run build
       - name: Start production server
+        env:
+          DATABASE_URL: ""
         run: npm start -- --hostname 127.0.0.1 > /tmp/labs-hub-next.log 2>&1 &
       - name: Wait for server
         run: |
@@ -34,6 +35,8 @@ jobs:
           done
           cat /tmp/labs-hub-next.log
           exit 1
+      - name: API smoke (offline mode and mutation guard)
+        run: node scripts/api-smoke.mjs
       - name: Visual smoke test (bundled Sparticuz Chromium)
         run: npm run test:visual
       - name: Upload visual screenshots

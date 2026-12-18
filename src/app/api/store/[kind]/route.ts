@@ -3,10 +3,14 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureSchema } from "@/db/ensure";
 import { savedDocs } from "@/db/schema";
+import { isSameOriginRequest } from "@/lib/request-security";
+import { validateProject } from "@/kernel/project";
+import { readJsonBody, RequestBodyError } from "@/lib/request-body";
 
 export const dynamic = "force-dynamic";
 
 const KINDS = new Set(["workspace", "project"]);
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 async function kindOf(ctx: { params: Promise<{ kind: string }> }) {
   const { kind } = await ctx.params;
@@ -34,21 +38,40 @@ export async function GET(_req: Request, ctx: { params: Promise<{ kind: string }
 }
 
 export async function PUT(req: Request, ctx: { params: Promise<{ kind: string }> }) {
+  if (!isSameOriginRequest(req)) return NextResponse.json({ error: "same-origin request required" }, { status: 403 });
   const kind = await kindOf(ctx);
   if (!kind) return NextResponse.json({ error: "unknown kind" }, { status: 404 });
-  const body = (await req.json()) as { id?: string; name?: string; data?: unknown };
-  if (!body.id || !body.name || body.data === undefined) return NextResponse.json({ error: "id, name, data required" }, { status: 400 });
+  let body: unknown;
+  try {
+    body = await readJsonBody(req, MAX_BODY_BYTES);
+  } catch (error) {
+    const status = error instanceof RequestBodyError ? error.status : 400;
+    return NextResponse.json({ error: error instanceof Error ? error.message : "invalid JSON body" }, { status });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "JSON object required" }, { status: 400 });
+  const doc = body as { id?: unknown; name?: unknown; data?: unknown };
+  if (typeof doc.id !== "string" || !doc.id.trim() || doc.id.length > 160 || typeof doc.name !== "string" || !doc.name.trim() || doc.name.length > 200 || doc.data === undefined) {
+    return NextResponse.json({ error: "valid id, name, and data are required" }, { status: 400 });
+  }
+  if (kind === "project") {
+    try {
+      validateProject(doc.data);
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : "invalid project document" }, { status: 400 });
+    }
+  }
   if (!process.env.DATABASE_URL) return NextResponse.json({ ok: false, offline: true, message: "Saved locally in the browser." });
   const unavailable = await unavailableDatabase();
   if (unavailable) return unavailable;
   await db
     .insert(savedDocs)
-    .values({ kind, id: body.id, name: body.name, data: body.data })
-    .onConflictDoUpdate({ target: [savedDocs.kind, savedDocs.id], set: { name: body.name, data: body.data, updatedAt: new Date() } });
+    .values({ kind, id: doc.id, name: doc.name, data: doc.data })
+    .onConflictDoUpdate({ target: [savedDocs.kind, savedDocs.id], set: { name: doc.name, data: doc.data, updatedAt: new Date() } });
   return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(req: Request, ctx: { params: Promise<{ kind: string }> }) {
+  if (!isSameOriginRequest(req)) return NextResponse.json({ error: "same-origin request required" }, { status: 403 });
   const kind = await kindOf(ctx);
   if (!kind) return NextResponse.json({ error: "unknown kind" }, { status: 404 });
   const id = new URL(req.url).searchParams.get("id");
