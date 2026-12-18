@@ -54,6 +54,12 @@ test("table nodes select, inspect, slice, count and sort rows", () => {
     rowCount: 3,
     columns: [{ name: "label", type: "string", values: ["eight", "two", "five"] }],
   });
+  assert.deepEqual(run("table.renameColumn", { table, name: "label", newName: "description" }), {
+    rowCount: 3,
+    columns: [{ name: "score", type: "number", values: [8, 2, 5] }, { name: "description", type: "string", values: ["eight", "two", "five"] }],
+  });
+  assert.throws(() => run("table.renameColumn", { table, name: "label", newName: "score" }), /already exists/);
+  assert.throws(() => run("table.renameColumn", { table, name: "label", newName: "__proto__" }), /unsafe/);
   assert.deepEqual(run("table.slice", { table, start: 1, end: 3 }), {
     rowCount: 2,
     columns: [{ name: "score", type: "number", values: [2, 5] }, { name: "label", type: "string", values: ["two", "five"] }],

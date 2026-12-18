@@ -133,6 +133,28 @@ export const TABLE_NODES: NodeDef[] = [
     },
   },
   {
+    type: "table.renameColumn",
+    title: "Rename Table Column",
+    cat: "Table",
+    origin: "hub",
+    inputs: [tableIn("table", "table"), textIn("name", "current name"), textIn("newName", "new name")],
+    outputs: [tableOut],
+    params: [],
+    run: ({ in: inputs }) => {
+      const table = validateTable(inputs.table ?? { columns: [], rowCount: 0 });
+      const currentName = readText(inputs.name);
+      const newName = readText(inputs.newName);
+      findColumn(table, currentName);
+      if (table.columns.some((column) => column.name === newName && column.name !== currentName)) {
+        throw new Error(`Rename Table Column name already exists: ${newName}`);
+      }
+      return { out: validateTable({
+        rowCount: table.rowCount,
+        columns: table.columns.map((column) => column.name === currentName ? { ...column, name: newName } : column),
+      }) };
+    },
+  },
+  {
     type: "table.slice",
     title: "Slice Table Rows",
     cat: "Table",
