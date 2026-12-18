@@ -206,6 +206,35 @@ export const TABLE_NODES: NodeDef[] = [
     },
   },
   {
+    type: "table.mapNumber",
+    title: "Transform Numeric Column",
+    cat: "Table",
+    origin: "hub",
+    inputs: [tableIn("table", "table"), textIn("name", "column name"), numberIn("value", "operand")],
+    outputs: [tableOut],
+    params: [{ id: "operation", label: "operation", kind: "enum", options: ["add", "subtract", "multiply", "divide"], def: "add" }],
+    run: ({ p, in: inputs }) => {
+      const table = validateTable(inputs.table ?? { columns: [], rowCount: 0 });
+      const name = readText(inputs.name);
+      const column = findColumn(table, name);
+      if (column.type !== "number") throw new Error("Transform Numeric Column requires a number column");
+      const operand = Number(inputs.value ?? 0);
+      if (!Number.isFinite(operand)) throw new Error("Transform Numeric Column operand must be finite");
+      const operation = p.operation;
+      if (operation === "divide" && operand === 0) throw new Error("Transform Numeric Column cannot divide by zero");
+      const values = (column.values as number[]).map((value) => {
+        switch (operation) {
+          case "add": return value + operand;
+          case "subtract": return value - operand;
+          case "multiply": return value * operand;
+          case "divide": return value / operand;
+          default: throw new Error("Transform Numeric Column operation is invalid");
+        }
+      });
+      return { out: validateTable({ rowCount: table.rowCount, columns: table.columns.map((item) => item.name === name ? { ...item, values } : item) }) };
+    },
+  },
+  {
     type: "table.sort",
     title: "Sort Table Rows",
     cat: "Table",
