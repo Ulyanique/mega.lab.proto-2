@@ -147,7 +147,7 @@ DATABASE_URL=file:./.data/labs-hub.sqlite npm run dev
 - **Boolean / Text / Conversion:** логические операции и выборы; строки без исполнения кода; явные преобразования number/boolean/string/vector с fail-closed parsing.
 - **Color:** normalize/invert/grayscale/mix и компоненты sRGB цвета.
 - **Lists / JSON:** генерация/парсинг, concat, get/slice, sort/unique и агрегаты; bounded JSON parse/stringify/object/get/merge/keys/array/select.
-- **Table:** CSV parse/export, row/column count, имена/значения строки и столбца, выбор столбцов, добавление строк, rename, slice, фильтрация equality/range, числовое преобразование и сортировка.
+- **Table:** CSV parse/export, row/column count, имена/значения строки и столбца, выбор столбцов, добавление строк, rename, slice, фильтрация equality/range, числовое преобразование, удаление дубликатов строк и сортировка.
 - **Texture / Material / Mesh / Scene / World:** существующие procedural builders, детали, материалы, FX, terrain и композиция scene/world.
 
 Каждый узел определён `NodeDef` (id/type, title/category, typed inputs/outputs, params и `run`). Kernel evaluator запускает вычисление, разрешая upstream-соединения, применяя defaults и выдавая значения по выходным портам. Бизнес-логика узлов не должна зависеть от React/DOM/БД.

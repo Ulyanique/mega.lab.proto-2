@@ -94,6 +94,20 @@ test("table nodes select, inspect, slice, count and sort rows", () => {
     name: "empty",
   }), { count: 0, sum: 0, min: null, max: null, mean: null });
   assert.throws(() => run("table.numericStats", { table, name: "label" }), /requires a number column/);
+  const duplicates = {
+    rowCount: 4,
+    columns: [
+      { name: "key", type: "number", values: [0, 0, 1, 0] },
+      { name: "flag", type: "boolean", values: [false, false, true, true] },
+    ],
+  } as Value;
+  assert.deepEqual(run("table.uniqueRows", { table: duplicates }), {
+    rowCount: 3,
+    columns: [
+      { name: "key", type: "number", values: [0, 1, 0] },
+      { name: "flag", type: "boolean", values: [false, true, true] },
+    ],
+  });
   assert.deepEqual(run("table.sort", { table, name: "score" }), {
     rowCount: 3,
     columns: [{ name: "score", type: "number", values: [2, 5, 8] }, { name: "label", type: "string", values: ["two", "five", "eight"] }],

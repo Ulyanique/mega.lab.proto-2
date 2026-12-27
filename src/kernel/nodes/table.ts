@@ -260,6 +260,31 @@ export const TABLE_NODES: NodeDef[] = [
     },
   },
   {
+    type: "table.uniqueRows",
+    title: "Unique Table Rows",
+    cat: "Table",
+    origin: "hub",
+    inputs: [tableIn("table", "table")],
+    outputs: [tableOut],
+    params: [],
+    run: ({ in: inputs }) => {
+      const table = validateTable(inputs.table ?? { columns: [], rowCount: 0 });
+      const seen = new Set<string>();
+      const indexes: number[] = [];
+      for (let row = 0; row < table.rowCount; row++) {
+        const key = JSON.stringify(table.columns.map((column) => column.values[row]));
+        if (!seen.has(key)) {
+          seen.add(key);
+          indexes.push(row);
+        }
+      }
+      return { out: validateTable({
+        rowCount: indexes.length,
+        columns: table.columns.map((column) => ({ ...column, values: indexes.map((index) => column.values[index]) })),
+      }) };
+    },
+  },
+  {
     type: "table.sort",
     title: "Sort Table Rows",
     cat: "Table",
