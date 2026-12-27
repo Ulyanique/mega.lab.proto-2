@@ -82,6 +82,18 @@ test("table nodes select, inspect, slice, count and sort rows", () => {
   assert.throws(() => run("table.mapNumber", { table, name: "label", value: 2 }), /requires a number column/);
   assert.throws(() => run("table.mapNumber", { table, name: "score", value: 0 }, { operation: "divide" }), /divide by zero/);
   assert.throws(() => run("table.mapNumber", { table, name: "score", value: Number.MAX_VALUE }, { operation: "multiply" }), /finite number/);
+  assert.deepEqual(run("table.numericStats", { table, name: "score" }), {
+    count: 3,
+    sum: 15,
+    min: 2,
+    max: 8,
+    mean: 5,
+  });
+  assert.deepEqual(run("table.numericStats", {
+    table: { rowCount: 0, columns: [{ name: "empty", type: "number", values: [] }] },
+    name: "empty",
+  }), { count: 0, sum: 0, min: null, max: null, mean: null });
+  assert.throws(() => run("table.numericStats", { table, name: "label" }), /requires a number column/);
   assert.deepEqual(run("table.sort", { table, name: "score" }), {
     rowCount: 3,
     columns: [{ name: "score", type: "number", values: [2, 5, 8] }, { name: "label", type: "string", values: ["two", "five", "eight"] }],

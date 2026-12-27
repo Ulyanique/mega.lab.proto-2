@@ -235,6 +235,31 @@ export const TABLE_NODES: NodeDef[] = [
     },
   },
   {
+    type: "table.numericStats",
+    title: "Numeric Column Statistics",
+    cat: "Table",
+    origin: "hub",
+    inputs: [tableIn("table", "table"), textIn("name", "column name")],
+    outputs: [{ id: "out", label: "statistics", type: "json" }],
+    params: [],
+    run: ({ in: inputs }) => {
+      const table = validateTable(inputs.table ?? { columns: [], rowCount: 0 });
+      const column = findColumn(table, readText(inputs.name));
+      if (column.type !== "number") throw new Error("Numeric Column Statistics requires a number column");
+      const values = column.values as number[];
+      const count = values.length;
+      const sum = values.reduce((total, value) => total + value, 0);
+      const result: JsonValue = {
+        count,
+        sum,
+        min: count ? Math.min(...values) : null,
+        max: count ? Math.max(...values) : null,
+        mean: count ? sum / count : null,
+      };
+      return { out: validateJsonValue(result) };
+    },
+  },
+  {
     type: "table.sort",
     title: "Sort Table Rows",
     cat: "Table",
