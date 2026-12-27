@@ -1,12 +1,12 @@
-import { assertDatabaseConfigured, db } from "@/db";
-import { sql } from "drizzle-orm";
+import { assertDatabaseConfigured, client } from "@/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     assertDatabaseConfigured();
-    await db.execute(sql`select 1`);
+    if (!client) throw new Error("SQLite client is unavailable");
+    await client.execute("select 1");
     return Response.json({ ok: true, database: "connected" });
   } catch (e) {
     const message = e instanceof Error ? e.message : "database unavailable";

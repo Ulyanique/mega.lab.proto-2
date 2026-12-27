@@ -1,29 +1,23 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
 import { useLab } from "@/store/lab";
 import { PANELS, findLeaf, leaves, type Dock, type DockEdge, type FloatingWindow, type PanelId, type TaskbarSide } from "@/store/dock";
-import NodesPanel from "./panels/NodesPanel";
-import ViewportPanel from "./panels/ViewportPanel";
-import ImagePanel from "./panels/ImagePanel";
-import GamePanel from "./panels/GamePanel";
-import InspectorPanel from "./panels/InspectorPanel";
-import LibraryPanel from "./panels/LibraryPanel";
-import SourcesPanel from "./panels/SourcesPanel";
-import EmbedPanel from "./panels/EmbedPanel";
+const PANEL_COMPONENTS: Record<PanelId, LazyExoticComponent<ComponentType>> = {
+  nodes: lazy(() => import("./panels/NodesPanel")),
+  viewport: lazy(() => import("./panels/ViewportPanel")),
+  image: lazy(() => import("./panels/ImagePanel")),
+  game: lazy(() => import("./panels/GamePanel")),
+  inspector: lazy(() => import("./panels/InspectorPanel")),
+  library: lazy(() => import("./panels/LibraryPanel")),
+  sources: lazy(() => import("./panels/SourcesPanel")),
+  embed: lazy(() => import("./panels/EmbedPanel")),
+};
 
 export const focus = { leaf: "" };
 
 function Panel({ id }: { id: PanelId }): ReactNode {
-  switch (id) {
-    case "nodes": return <NodesPanel />;
-    case "viewport": return <ViewportPanel />;
-    case "image": return <ImagePanel />;
-    case "game": return <GamePanel />;
-    case "inspector": return <InspectorPanel />;
-    case "library": return <LibraryPanel />;
-    case "sources": return <SourcesPanel />;
-    case "embed": return <EmbedPanel />;
-  }
+  const Component = PANEL_COMPONENTS[id];
+  return <Suspense fallback={<div className="empty">Loading panel…</div>}><Component /></Suspense>;
 }
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 12 12"><path d={d} /></svg>;

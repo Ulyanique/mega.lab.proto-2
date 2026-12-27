@@ -4,6 +4,7 @@ import { isFx, isMat, isMesh, isObject3, isScene, isTerrain, isTex, isWorld } fr
 import { groupIdFromNodeType, resolveNodeDefinition } from "@/kernel/groups";
 import type { ParamDef, ParamValue, Value } from "@/kernel/types";
 import { PORT_COLOR, CONTRACT_OF } from "@/kernel/types";
+import { exportValue, supportsExport } from "@/lib/export-actions";
 import { useResult } from "../hooks";
 
 function Field({ def, value, onChange }: { def: ParamDef; value: ParamValue; onChange: (v: ParamValue) => void }) {
@@ -114,6 +115,9 @@ export default function InspectorPanel() {
 
   const out = res.out.get(node.id);
   const err = res.err.get(node.id);
+  const primary = def.outputs[0] ? out?.[def.outputs[0].id] : undefined;
+  const exportable = supportsExport(primary);
+  const sayResult = (result: { ok: boolean; message: string }) => useLab.getState().say(result.message);
   return (
     <div className="scroll pad">
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
@@ -149,6 +153,19 @@ export default function InspectorPanel() {
           ))}
       </div>
       {def.params.length === 0 && <div className="dim">no parameters</div>}
+      {exportable && (
+        <div className="row" style={{ marginTop: 8 }}>
+          <span className="lbl">export</span>
+          <div className="v">
+            <button className="btn sm" aria-label="export STL" onClick={() => sayResult(exportValue(primary, `${def.title} ${node.id}`, "stl"))} title="binary STL in millimetres — 3D printing and CAD">
+              STL
+            </button>
+            <button className="btn sm" aria-label="export OBJ" onClick={() => sayResult(exportValue(primary, `${def.title} ${node.id}`, "obj"))} title="OBJ with groups and normals — CAD and DCC">
+              OBJ
+            </button>
+          </div>
+        </div>
+      )}
       <div className="h2" style={{ paddingLeft: 0 }}>
         output
       </div>

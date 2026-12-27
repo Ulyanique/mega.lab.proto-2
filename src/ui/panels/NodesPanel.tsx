@@ -1,65 +1,23 @@
 "use client";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLab } from "@/store/lab";
-import { NODES, isMat, isMesh, isTex } from "@/kernel/nodes";
-import { groupIdFromNodeType, resolveNodeDefinition } from "@/kernel/groups";
+import { NODES } from "@/kernel/nodes";
+import { resolveNodeDefinition } from "@/kernel/groups";
 import type { GroupDefinition } from "@/kernel/project";
-import { PORT_COLOR, canConnect, type GNode, type PortType, type Tex, type Value } from "@/kernel/types";
-import { constTex, texToCanvas } from "@/kernel/texture";
+import { PORT_COLOR, canConnect, type GNode, type PortType } from "@/kernel/types";
+import NodeCard, { nodeHeight } from "./NodeCard";
 import { useResult } from "../hooks";
 
 const W = 176;
 const HEAD = 22;
 const ROW = 18;
-const TH = 64;
-
-function metrics(n: GNode, groups: GroupDefinition[]) {
-  const d = resolveNodeDefinition(n.type, groups);
-  const rows = Math.max(1, d ? Math.max(d.inputs.length, d.outputs.length) : 1);
-  const thumb = !!d?.outputs.some((o) => o.type === "tex" || o.type === "material");
-  return { d, rows, thumb, h: HEAD + rows * ROW + 6 + (thumb ? TH : 0) };
-}
-
-function nodeLabel(n: GNode, output: Record<string, Value> | undefined, groups: GroupDefinition[]): string {
-  if (n.type === "part.iso" || n.type === "part.catalog") {
-    const mesh = output?.out;
-    if (isMesh(mesh)) return mesh.designation;
-
-    const params = n.params;
-    if (n.type === "part.catalog") return String(params.partId ?? "Catalog Part");
-    const standard = String(params.std ?? "ISO Part");
-    if (standard === "ISO 15") return `Bearing ${String(params.bearing ?? "6204")} · ${standard}`;
-    if (standard === "ISO 53") return `Gear m${String(params.module ?? 2)} z${String(params.teeth ?? 24)} · ${standard}`;
-    const size = String(params.size ?? "M10");
-    const length = String(params.length ?? 40);
-    return `${size}×${length} · ${standard}`;
-  }
-  return resolveNodeDefinition(n.type, groups)?.title ?? n.type;
-}
-
 const portY = (n: GNode, i: number) => n.y + HEAD + i * ROW + ROW / 2 + 1;
 
-function thumbOf(out: Record<string, Value> | undefined, outs: { id: string }[]): Tex | null {
-  if (!out) return null;
-  for (const o of outs) {
-    const v = out[o.id];
-    if (isTex(v)) return v;
-    if (isMat(v)) return v.albedo ?? constTex(8, v.color);
-  }
-  return null;
+function positionsAt(group: Record<string, { x: number; y: number }>, sx: number, sy: number, scale: number, x: number, y: number) {
+  const dx = Math.round((x - sx) / scale);
+  const dy = Math.round((y - sy) / scale);
+  return Object.fromEntries(Object.entries(group).map(([id, origin]) => [id, { x: origin.x + dx, y: origin.y + dy }]));
 }
-
-const Thumb = memo(function Thumb({ tex }: { tex: Tex | null }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    if (ref.current && tex) texToCanvas(tex, ref.current);
-  }, [tex]);
-  return (
-    <div className="th">
-      <canvas ref={ref} width={8} height={8} />
-    </div>
-  );
-});
 
 interface MenuState {
   sx: number;
@@ -92,6 +50,9 @@ export default function NodesPanel() {
   >(null);
   const [link, setLink] = useState<{ x: number; y: number; from: string; fromPort: string } | null>(null);
   const [selEdge, setSelEdge] = useState<string | null>(null);
+  const nodeElements = useRef(new Map<string, HTMLDivElement>());
+  const pendingPositions = useRef<Record<string, { x: number; y: number }> | null>(null);
+  const dragFrame = useRef<number | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const canUndo = useLab((s) => s.canUndo);
@@ -131,6 +92,32 @@ export default function NodesPanel() {
     const r = root.current!.getBoundingClientRect();
     const v = viewRef.current;
     return { x: (cx - r.left - v.x) / v.k, y: (cy - r.top - v.y) / v.k, sx: cx - r.left, sy: cy - r.top };
+  };
+  const edgePath = (ax: number, ay: number, bx: number, by: number) => {
+    const dx = Math.max(40, Math.abs(bx - ax) * 0.5);
+    return `M${ax},${ay} C${ax + dx},${ay} ${bx - dx},${by} ${bx},${by}`;
+  };
+  const applyDragPreview = (group: Record<string, { x: number; y: number }>, positions: Record<string, { x: number; y: number }>) => {
+    for (const [id, origin] of Object.entries(group)) {
+      const position = positions[id];
+      const element = nodeElements.current.get(id);
+      if (position && element) element.style.transform = `translate3d(${position.x - origin.x}px, ${position.y - origin.y}px, 0)`;
+    }
+    const movedIds = new Set(Object.keys(group));
+    for (const edge of graph.edges) {
+      if (!movedIds.has(edge.from) && !movedIds.has(edge.to)) continue;
+      const source = byId.get(edge.from);
+      const target = byId.get(edge.to);
+      if (!source || !target) continue;
+      const a = { ...source, ...(positions[edge.from] ?? {}) };
+      const b = { ...target, ...(positions[edge.to] ?? {}) };
+      const sourceDef = resolveNodeDefinition(a.type, groups);
+      const targetDef = resolveNodeDefinition(b.type, groups);
+      const outIndex = sourceDef?.outputs.findIndex((port) => port.id === edge.fromPort) ?? 0;
+      const inIndex = targetDef?.inputs.findIndex((port) => port.id === edge.toPort) ?? 0;
+      const path = edgePath(a.x + W, portY(a, outIndex), b.x, portY(b, inIndex));
+      root.current?.querySelectorAll(`[data-edge-id="${CSS.escape(edge.id)}"]`).forEach((element) => element.setAttribute("d", path));
+    }
   };
 
   const onDown = (e: React.PointerEvent) => {
@@ -200,11 +187,15 @@ export default function NodesPanel() {
       if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
       setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }));
     } else if (d.t === "node") {
-      const dx = Math.round((e.clientX - d.sx) / viewRef.current.k);
-      const dy = Math.round((e.clientY - d.sy) / viewRef.current.k);
-      const next: Record<string, { x: number; y: number }> = {};
-      for (const [gid, o] of Object.entries(d.group)) next[gid] = { x: o.x + dx, y: o.y + dy };
-      moveNodes(next, `move:${d.id}`);
+      pendingPositions.current = positionsAt(d.group, d.sx, d.sy, viewRef.current.k, e.clientX, e.clientY);
+      if (dragFrame.current === null) {
+        dragFrame.current = requestAnimationFrame(() => {
+          const activeDrag = drag.current;
+          const positions = pendingPositions.current;
+          if (activeDrag?.t === "node" && positions) applyDragPreview(activeDrag.group, positions);
+          dragFrame.current = null;
+        });
+      }
     } else if (d.t === "box") {
       setBox({ x0: d.x0, y0: d.y0, x1: w.x, y1: w.y });
     } else {
@@ -224,10 +215,31 @@ export default function NodesPanel() {
         const xb = Math.max(b.x0, b.x1);
         const ya = Math.min(b.y0, b.y1);
         const yb = Math.max(b.y0, b.y1);
-        const hit = graph.nodes.filter((n) => n.x < xb && n.x + W > xa && n.y < yb && n.y + metrics(n, groups).h > ya).map((n) => n.id);
+        const hit = graph.nodes.filter((n) => n.x < xb && n.x + W > xa && n.y < yb && n.y + nodeHeight(n, groups) > ya).map((n) => n.id);
         setSelection(d.additive ? [...new Set([...selectedNodes, ...hit])] : hit);
         setSelEdge(null);
       }
+      return;
+    }
+    if (d.t === "node") {
+      const finalPositions = positionsAt(d.group, d.sx, d.sy, viewRef.current.k, e.clientX, e.clientY);
+      if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
+      dragFrame.current = null;
+      pendingPositions.current = null;
+      applyDragPreview(d.group, finalPositions);
+      for (const [id, position] of Object.entries(finalPositions)) {
+        const element = nodeElements.current.get(id);
+        if (element) {
+          element.style.left = `${position.x}px`;
+          element.style.top = `${position.y}px`;
+          element.style.transform = "";
+        }
+      }
+      const changed = Object.entries(finalPositions).some(([id, position]) => {
+        const origin = d.group[id];
+        return origin && (origin.x !== position.x || origin.y !== position.y);
+      });
+      if (changed) moveNodes(finalPositions, `move:${d.id}`);
       return;
     }
     if (d.t === "pan" && !d.moved) {
@@ -307,11 +319,10 @@ export default function NodesPanel() {
     let x1 = -1e9;
     let y1 = -1e9;
     for (const n of graph.nodes) {
-      const m = metrics(n, groups);
       x0 = Math.min(x0, n.x);
       y0 = Math.min(y0, n.y);
       x1 = Math.max(x1, n.x + W);
-      y1 = Math.max(y1, n.y + m.h);
+      y1 = Math.max(y1, n.y + nodeHeight(n, groups));
     }
     const k = Math.max(0.25, Math.min(1.2, Math.min((el.clientWidth - 60) / (x1 - x0), (el.clientHeight - 60) / (y1 - y0))));
     setView({ k, x: (el.clientWidth - (x1 - x0) * k) / 2 - x0 * k, y: (el.clientHeight - (y1 - y0) * k) / 2 - y0 * k });
@@ -342,11 +353,6 @@ export default function NodesPanel() {
     root.current?.focus();
   };
 
-  const edgePath = (ax: number, ay: number, bx: number, by: number) => {
-    const dx = Math.max(40, Math.abs(bx - ax) * 0.5);
-    return `M${ax},${ay} C${ax + dx},${ay} ${bx - dx},${by} ${bx},${by}`;
-  };
-
   return (
     <div
       ref={root}
@@ -356,6 +362,7 @@ export default function NodesPanel() {
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
+      onPointerCancel={onUp}
       onKeyDown={onKey}
       onDoubleClick={(e) => {
         if ((e.target as HTMLElement).closest("[data-node]")) return;
@@ -372,9 +379,11 @@ export default function NodesPanel() {
       <div className="ne-layer" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
         <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", pointerEvents: "none" }} width={1} height={1}>
           {graph.edges.map((e) => {
-            const a = byId.get(e.from);
-            const b = byId.get(e.to);
-            if (!a || !b) return null;
+            const source = byId.get(e.from);
+            const target = byId.get(e.to);
+            if (!source || !target) return null;
+            const a = source;
+            const b = target;
             const ad = resolveNodeDefinition(a.type, groups);
             const bd = resolveNodeDefinition(b.type, groups);
             const oi = ad?.outputs.findIndex((p) => p.id === e.fromPort) ?? 0;
@@ -383,8 +392,9 @@ export default function NodesPanel() {
             const p = edgePath(a.x + W, portY(a, oi), b.x, portY(b, ii));
             return (
               <g key={e.id}>
-                <path d={p} stroke={selEdge === e.id ? "#fff" : PORT_COLOR[type]} strokeWidth={selEdge === e.id ? 2 : 1.4} fill="none" opacity={selEdge === e.id ? 1 : 0.75} />
+                <path data-edge-id={e.id} d={p} stroke={selEdge === e.id ? "#fff" : PORT_COLOR[type]} strokeWidth={selEdge === e.id ? 2 : 1.4} fill="none" opacity={selEdge === e.id ? 1 : 0.75} />
                 <path
+                  data-edge-id={e.id}
                   d={p}
                   stroke="transparent"
                   strokeWidth={12}
@@ -409,72 +419,19 @@ export default function NodesPanel() {
             })()}
         </svg>
 
-        {graph.nodes.map((n) => {
-          const m = metrics(n, groups);
-          const d = m.d;
-          const err = res.err.get(n.id);
-          const label = nodeLabel(n, res.out.get(n.id), groups);
-          return (
-            <div
-              key={n.id}
-              data-node={n.id}
-              className={`nd ${selectedNodes.includes(n.id) ? "sel1" : ""} ${err ? "err" : ""}`}
-              style={{ left: n.x, top: n.y, width: W, height: m.h }}
-              title={err ?? label}
-              onDoubleClick={(event) => {
-                const groupId = groupIdFromNodeType(n.type);
-                if (groupId) {
-                  event.stopPropagation();
-                  openGroup(groupId);
-                }
-              }}
-            >
-              <div className="nd-h">
-                <b title={label} style={{ fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</b>
-                <span>{d?.origin}</span>
-              </div>
-              {Array.from({ length: m.rows }).map((_, i) => {
-                const inp = d?.inputs[i];
-                const out = d?.outputs[i];
-                return (
-                  <div className="pr" key={i}>
-                    {inp && (
-                      <>
-                        <span
-                          className="pt in"
-                          data-port
-                          data-node={n.id}
-                          data-pid={inp.id}
-                          data-dir="in"
-                          data-type={inp.type}
-                          title={`${inp.label}: ${inp.type}${inp.multi ? " (multi)" : ""}`}
-                          style={{ color: PORT_COLOR[inp.type], borderColor: PORT_COLOR[inp.type], background: connected.has(`${n.id}:${inp.id}:in`) ? PORT_COLOR[inp.type] : undefined }}
-                        />
-                        <span style={{ paddingLeft: 10 }}>{inp.label}</span>
-                      </>
-                    )}
-                    {out && (
-                      <>
-                        <span style={{ marginLeft: "auto", paddingRight: 10 }}>{out.label}</span>
-                        <span
-                          className="pt out"
-                          data-port
-                          data-node={n.id}
-                          data-pid={out.id}
-                          data-dir="out"
-                          data-type={out.type}
-                          title={`${out.label}: ${out.type}`}
-                          style={{ color: PORT_COLOR[out.type], borderColor: PORT_COLOR[out.type], background: connected.has(`${n.id}:${out.id}:out`) ? PORT_COLOR[out.type] : undefined }}
-                        />
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-              {m.thumb && d && <Thumb tex={thumbOf(res.out.get(n.id), d.outputs)} />}
-            </div>
-          );
-        })}
+        {graph.nodes.map((node) => (
+          <NodeCard
+            key={node.id}
+            node={node}
+            groups={groups}
+            output={res.out.get(node.id)}
+            error={res.err.get(node.id)}
+            selected={selectedNodes.includes(node.id)}
+            connected={connected}
+            nodeElements={nodeElements}
+            onOpenGroup={openGroup}
+          />
+        ))}
       </div>
 
       {menu && <AddMenu menu={menu} onPick={pick} onClose={() => setMenu(null)} />}

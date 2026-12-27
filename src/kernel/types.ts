@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { TableSpec } from "./table";
 
 /**
  * Lab contracts. Every port of every node has one of these types; a connection is
@@ -6,7 +7,11 @@ import type * as THREE from "three";
  * External repositories plug in by declaring which contracts they provide/consume
  * (see docs/CONTRACTS.md and `lab.contract.json`).
  */
-export type PortType = "number" | "color" | "tex" | "material" | "mesh" | "object" | "fx" | "terrain" | "world" | "scene";
+export type PortType = "number" | "boolean" | "string" | "vector3" | "numberList" | "stringList" | "json" | "table" | "color" | "tex" | "material" | "mesh" | "object" | "fx" | "terrain" | "world" | "scene";
+export type Vector3Value = [number, number, number];
+export type NumberListValue = number[];
+export type StringListValue = string[];
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
 export interface Tex {
   w: number;
@@ -101,7 +106,7 @@ export interface WorldSpec {
   viewDistance: number;
 }
 
-export type Value = number | string | Tex | MaterialSpec | MeshSpec | ObjectSpec | FxSpec | TerrainSpec | WorldSpec | SceneSpec;
+export type Value = number | boolean | string | Vector3Value | NumberListValue | StringListValue | JsonValue | TableSpec | Tex | MaterialSpec | MeshSpec | ObjectSpec | FxSpec | TerrainSpec | WorldSpec | SceneSpec;
 export type ParamValue = number | string | boolean;
 export type Params = Record<string, ParamValue>;
 
@@ -175,6 +180,13 @@ export interface Graph {
 
 export const PORT_COLOR: Record<PortType, string> = {
   number: "#8a8a92",
+  boolean: "#d38b54",
+  string: "#8fc0d8",
+  vector3: "#71a6da",
+  numberList: "#8dbb77",
+  stringList: "#79b6a3",
+  json: "#c58abe",
+  table: "#c9a267",
   color: "#d6a35c",
   tex: "#6fb4a4",
   material: "#b48ad6",
@@ -188,6 +200,13 @@ export const PORT_COLOR: Record<PortType, string> = {
 
 export const CONTRACT_OF: Record<PortType, string> = {
   number: "scalar/1",
+  boolean: "boolean/1",
+  string: "string/1",
+  vector3: "vector3/1",
+  numberList: "number-list/1",
+  stringList: "string-list/1",
+  json: "json/1",
+  table: "table/1",
   color: "color/1",
   tex: "texture/1",
   material: "material/1",

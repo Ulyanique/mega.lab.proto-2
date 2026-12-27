@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import Ajv2020 from "ajv/dist/2020";
 import schema from "../../schemas/lab.values.schema.json";
-import type { FxSpec, MaterialSpec, MeshSpec, ObjectSpec, PortType, SceneSpec, TerrainSpec, Tex, Value, WorldSpec } from "./types";
+import type { FxSpec, MaterialSpec, MeshSpec, ObjectSpec, PortType, SceneSpec, TerrainSpec, Tex, Value, WorldSpec, JsonValue } from "./types";
+import { validateJsonValue } from "./json-value";
+import { validateStringList } from "./string-list";
+import { validateTable, type TableSpec } from "./table";
 
 export type BinaryFormat = "f32le" | "u32le";
 export interface BinaryBlock {
@@ -33,6 +36,13 @@ export interface PortableMesh extends Omit<MeshSpec, "geometry"> {
 export type PortableEnvelope<C extends string, D> = { contract: C; data: D };
 export type PortableValue =
   | PortableEnvelope<"scalar/1", number>
+  | PortableEnvelope<"boolean/1", boolean>
+  | PortableEnvelope<"string/1", string>
+  | PortableEnvelope<"vector3/1", [number, number, number]>
+  | PortableEnvelope<"number-list/1", number[]>
+  | PortableEnvelope<"string-list/1", string[]>
+  | PortableEnvelope<"json/1", JsonValue>
+  | PortableEnvelope<"table/1", TableSpec>
   | PortableEnvelope<"color/1", string>
   | PortableEnvelope<"texture/1", PortableTexture>
   | PortableEnvelope<"material/1", PortableMaterial>
@@ -47,6 +57,13 @@ const ajv = new Ajv2020({ allErrors: true, strict: true });
 const validatePortableValue = ajv.compile<PortableValue>(schema);
 const EXPECTED_CONTRACT: Record<PortType, PortableValue["contract"]> = {
   number: "scalar/1",
+  boolean: "boolean/1",
+  string: "string/1",
+  vector3: "vector3/1",
+  numberList: "number-list/1",
+  stringList: "string-list/1",
+  json: "json/1",
+  table: "table/1",
   color: "color/1",
   tex: "texture/1",
   material: "material/1",
@@ -238,6 +255,34 @@ export function serializeValue(type: PortType, value: Value): PortableValue {
       if (typeof value !== "number") throw new Error("scalar/1 requires a number");
       portable = { contract: "scalar/1", data: requireFinite(value, "scalar/1") };
       break;
+    case "boolean":
+      if (typeof value !== "boolean") throw new Error("boolean/1 requires a boolean");
+      portable = { contract: "boolean/1", data: value };
+      break;
+    case "string":
+      if (typeof value !== "string") throw new Error("string/1 requires text");
+      portable = { contract: "string/1", data: value };
+      break;
+    case "vector3": {
+      if (!Array.isArray(value) || value.length !== 3) throw new Error("vector3/1 requires exactly three components");
+      const vector = value.map((component, index) => requireFinite(Number(component), `vector3/1[${index}]`)) as [number, number, number];
+      portable = { contract: "vector3/1", data: vector };
+      break;
+    }
+    case "json":
+      portable = { contract: "json/1", data: validateJsonValue(value) };
+      break;
+    case "table":
+      portable = { contract: "table/1", data: validateTable(value) };
+      break;
+    case "numberList": {
+      if (!Array.isArray(value) || value.length > 2048 || !value.every((item) => typeof item === "number" && Number.isFinite(item))) throw new Error("number-list/1 requires at most 2048 finite numbers");
+      portable = { contract: "number-list/1", data: (value as number[]).slice() };
+      break;
+    }
+    case "stringList":
+      portable = { contract: "string-list/1", data: validateStringList(value) };
+      break;
     case "color":
       if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value)) throw new Error("color/1 requires a hex color");
       portable = { contract: "color/1", data: value };
@@ -320,8 +365,17 @@ export function deserializeValue(type: PortType, raw: unknown): Value {
   const value = expectContract(raw, EXPECTED_CONTRACT[type]);
   switch (type) {
     case "number":
+    case "boolean":
+    case "string":
+    case "vector3":
+    case "numberList":
+    case "stringList":
     case "color":
-      return value.data as number | string;
+      return value.data as number | boolean | string | [number, number, number] | number[] | string[];
+    case "json":
+      return validateJsonValue(value.data);
+    case "table":
+      return validateTable(value.data);
     case "tex":
       return decodeTexture(value as Extract<PortableValue, { contract: "texture/1" }>);
     case "material":

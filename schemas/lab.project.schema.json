@@ -290,6 +290,13 @@
     "portType": {
       "enum": [
         "number",
+        "boolean",
+        "string",
+        "vector3",
+        "numberList",
+        "stringList",
+        "json",
+        "table",
         "color",
         "tex",
         "material",

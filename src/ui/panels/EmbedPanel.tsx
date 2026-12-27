@@ -36,10 +36,18 @@ export default function EmbedPanel() {
   }, []);
 
   const go = (u: string) => {
-    const v = /^https?:\/\//.test(u) ? u : `https://${u}`;
-    setUrl(v);
-    setDraft(v);
-    localStorage.setItem("lab.embed", v);
+    const candidate = /^https?:\/\//i.test(u) ? u : `https://${u}`;
+    let parsed: URL;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      return;
+    }
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return;
+    const safeUrl = parsed.toString();
+    setUrl(safeUrl);
+    setDraft(safeUrl);
+    localStorage.setItem("lab.embed", safeUrl);
   };
 
   return (
@@ -69,8 +77,9 @@ export default function EmbedPanel() {
             key={url}
             src={url}
             title="embedded repo demo"
-            sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms"
-            allow="fullscreen; xr-spatial-tracking; gamepad"
+            sandbox="allow-scripts allow-pointer-lock allow-popups allow-forms"
+            referrerPolicy="no-referrer"
+            allow="fullscreen; gamepad"
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, background: "#000" }}
           />
         ) : (
